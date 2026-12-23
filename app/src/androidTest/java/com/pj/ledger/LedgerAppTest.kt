@@ -14,6 +14,27 @@ import org.junit.Test
 class LedgerAppTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun planningScreensRespectPrivacy() {
+        compose.setContent {
+            var settings by remember { mutableStateOf(DisplaySettings(ThemeMode.Light, false)) }
+            PJsLedgerTheme(false) {
+                LedgerApp(settings, false, { settings = settings.copy(hidden = !settings.hidden) }, {})
+            }
+        }
+        compose.onNodeWithText("More").performClick()
+        for ((page, button) in listOf("Goals" to "Add goal", "Scenarios" to "Add scenario")) {
+            compose.onNodeWithText(page).performScrollTo().performClick()
+            compose.waitUntil(10000) { compose.onAllNodesWithText(button).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(button).performScrollTo().performClick()
+            compose.onNodeWithText("Save").performClick()
+            compose.onNodeWithText("Cancel").performClick()
+            compose.onNodeWithContentDescription("Hide amounts").performClick()
+            compose.onNodeWithText(button).assertDoesNotExist()
+            compose.onNodeWithContentDescription("Show amounts").performClick()
+            compose.onNodeWithContentDescription("Back to More").performClick()
+        }
+    }
+
     @Test fun navigationAndVisibility() {
         compose.setContent {
             var settings by remember { mutableStateOf(DisplaySettings(ThemeMode.Light, false)) }
@@ -27,8 +48,61 @@ class LedgerAppTest {
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Dark").performClick().assertIsSelected()
         compose.onNodeWithContentDescription("Back to More").performClick()
-        compose.onNodeWithText("Overview").performClick()
-        compose.onAllNodesWithContentDescription("Amount hidden").assertCountEquals(3)
+        compose.onNode(hasText("Overview") or hasContentDescription("Overview")).performClick()
+        compose.waitUntil(10000) {
+            compose.onAllNodesWithText("Charts and outlook hidden").fetchSemanticsNodes().isNotEmpty()
+        }
+        for (label in listOf("Confirmed non-taxable", "Employment take-home", "Total expenses",
+            "Net savings", "Unallocated cash")) {
+            compose.onNode(hasText(label) and hasContentDescription("Amount hidden")).assertExists()
+        }
+        compose.onAllNodes(hasContentDescription(" NZD", substring = true), useUnmergedTree = true)
+            .assertCountEquals(0)
+        compose.onNodeWithText("Employment history").assertDoesNotExist()
+    }
+
+    @Test fun enlargedNavigationRetainsFullDestinationNames() {
+        compose.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides
+                    androidx.compose.ui.unit.Density(density.density, fontScale = 1.5f)
+            ) {
+                PJsLedgerTheme(false) {
+                    LedgerApp(DisplaySettings(ThemeMode.Light, false), false, {}, {})
+                }
+            }
+        }
+        compose.onNode(
+            isSelectable() and (hasText("Expenses") or hasContentDescription("Expenses"))
+        ).performClick()
+        compose.onNode(
+            isSelected() and (hasText("Expenses") or hasContentDescription("Expenses"))
+        ).assertExists()
+    }
+
+    @Test fun incomePrivacyAndDraftValidation() {
+        compose.setContent {
+            var settings by remember { mutableStateOf(DisplaySettings(ThemeMode.Light, false)) }
+            PJsLedgerTheme(false) {
+                LedgerApp(settings, false, { settings = settings.copy(hidden = !settings.hidden) }, {})
+            }
+        }
+        compose.onNode(isSelectable() and hasText("Income")).performClick()
+        compose.waitUntil(10000) {
+            compose.onAllNodesWithText("Employment").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Employment").performClick()
+        compose.onNodeWithContentDescription("Hide amounts").performClick()
+        compose.onNodeWithText("Add employment").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Show amounts").performClick()
+        compose.onNodeWithText("Add employment").performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(5000) {
+            compose.onAllNodesWithText("Check the amounts", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Add employment").assertIsEnabled()
     }
 
     @Test fun maskedAmountHasNoValueInSemantics() {

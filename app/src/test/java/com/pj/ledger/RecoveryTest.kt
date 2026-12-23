@@ -1,0 +1,72 @@
+package com.pj.ledger
+
+import com.pj.ledger.data.backup.*
+import com.pj.ledger.data.local.entity.*
+import java.util.UUID
+import org.junit.Assert.*
+import org.junit.Test
+
+class RecoveryTest {
+    private val empty = Archive(1, emptyList(),
+        emptyList(),
+        emptyList(),
+        emptyList(),
+        emptyList(),
+        emptyList(),
+        emptyList(),
+        emptyList(),
+        emptyList(),
+        emptyList(),
+        emptyList(),
+        emptyList(),
+        emptyList())
+    private val password = UUID.randomUUID().toString()
+    private val record = Asset("demo", "Example", AssetKind.CASH, 105, false)
+    private val original = empty.copy(assets = listOf(record))
+
+    @Test fun authenticatedAndRandomized() {
+        val bytes = original.bytes()
+        val encrypted = PortableFile.encrypt(bytes, password)
+        assertFalse(encrypted.contentEquals(PortableFile.encrypt(bytes, password)))
+        assertFalse(encrypted.decodeToString().contains("Example"))
+        val (profile, decoded) = PortableFile.decrypt(encrypted, password)
+        assertFalse(profile)
+        assertEquals(original, Archive.decode(decoded))
+        assertTrue(runCatching { PortableFile.decrypt(encrypted, password + "x") }.isFailure)
+        val corrupt = encrypted.clone()
+        val index = corrupt.size / 2
+        corrupt[index] = (if (corrupt[index] == 65.toByte()) 66 else 65).toByte()
+        assertTrue(runCatching { PortableFile.decrypt(corrupt, password) }.isFailure)
+        assertTrue(runCatching { PortableFile.decrypt(encrypted.copyOf(50), password) }.isFailure)
+    }
+
+    @Test fun projectedAndMissingProfileValuesStaySeparate() {
+        val data = """{"profileVersion":1,"notes":"deferred","assets":[{"id":"demo","name":"Older","centsNzd":"9.07"}]}""".encodeToByteArray()
+        val preview = Profile.read(data, original)
+        assertEquals(1, preview.deferred)
+        assertEquals(original, preview.merge(original, emptyMap()))
+        val next = preview.merge(original, mapOf("assets/demo" to setOf("cents")))
+        assertEquals(record.copy(cents = 907), next.assets.single())
+        assertEquals(next, Profile.read(data, next).merge(next, emptyMap()))
+        val full = preview.merge(original, mapOf("assets/demo" to setOf("name", "cents")))
+        assertTrue(Profile.read(data, full).rows.isEmpty())
+        val missing = Profile.read("""{"profileVersion":1,"assets":[{"id":"demo","centsNzd":null}]}""".encodeToByteArray(), next)
+        assertNull(missing.merge(next, mapOf("assets/demo" to setOf("cents"))).assets.single().cents)
+    }
+
+    @Test fun rejectsBadVersionsDuplicatesBrokenLinksAndFractionalCents() {
+        assertThrows(IllegalArgumentException::class.java) { empty.copy(version = 2).validated() }
+        assertThrows(IllegalArgumentException::class.java) { Archive.decode("{}".encodeToByteArray()) }
+        assertThrows(IllegalArgumentException::class.java) { empty.copy(assets = listOf(record, record)).validated() }
+        val bad = """{"profileVersion":1,"assets":[{"id":"demo","centsNzd":"1.005"}]}"""
+        assertThrows(IllegalArgumentException::class.java) { Profile.read(bad.encodeToByteArray(), empty) }
+        assertThrows(IllegalArgumentException::class.java) {
+            empty.copy(assets = listOf(record.copy(kind = AssetKind.PROPERTY, mortgageId = "missing"))).validated()
+        }
+    }
+
+    @Test fun csvQuotesAndNeutralisesSpreadsheetFormulas() {
+        val text = empty.copy(categories = listOf(ExpenseCategory("=1,\"a\""))).csv("categories").decodeToString()
+        assertEquals("name\r\n\"'=1,\"\"a\"\"\"\r\n", text)
+    }
+}

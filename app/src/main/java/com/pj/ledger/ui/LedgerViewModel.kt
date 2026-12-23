@@ -13,9 +13,11 @@ class LedgerViewModel(private val preferences: DisplayPreferences) : ViewModel()
     val settings = preferences.settings.catch { error ->
         if (error !is IOException) throw error
         failed.value = true
-        emit(DisplaySettings(ThemeMode.System, hidden = true))
+        emit(DisplaySettings(ThemeMode.System, hidden = true, lock = true, secure = true))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    fun setLock(enabled: Boolean) = save { preferences.setLock(enabled) }
+    fun setSecure(enabled: Boolean) = save { preferences.setSecure(enabled) }
     fun toggleVisibility() = save { preferences.toggleVisibility() }
     fun setTheme(mode: ThemeMode) = save { preferences.setTheme(mode) }
 

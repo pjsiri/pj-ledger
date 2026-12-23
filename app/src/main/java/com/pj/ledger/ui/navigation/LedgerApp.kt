@@ -12,29 +12,34 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.*
 import com.pj.ledger.data.preferences.*
 import com.pj.ledger.ui.components.*
-import com.pj.ledger.ui.theme.Wine
 
-private enum class Page(val label: String, val icon: Glyph, val empty: String = "") {
+private enum class Page(val label: String, val icon: Glyph) {
     Overview("Overview", Glyph.Grid),
-    Income("Income", Glyph.In, "Employment history and additional income will appear here."),
-    Expenses("Expenses", Glyph.Out, "Recurring costs and category totals will appear here."),
-    Worth("Net Worth", Glyph.Bars, "Assets, liabilities and monthly snapshots will appear here."),
+    Income("Income", Glyph.In),
+    Expenses("Expenses", Glyph.Out),
+    Worth("Net Worth", Glyph.Bars),
     More("More", Glyph.More),
-    Goals("Goals", Glyph.Flag, "Savings targets and contribution plans will appear here."),
-    Debt("Debt", Glyph.Card, "Loan balances and repayment projections will appear here."),
-    Scenarios("Scenarios", Glyph.Paths, "Compare proposed changes without editing your records."),
+    Goals("Goals", Glyph.Flag),
+    Debt("Debt", Glyph.Card),
+    Scenarios("Scenarios", Glyph.Paths),
     Settings("Settings", Glyph.Settings)
 }
 
 private val tabs = listOf(Page.Overview, Page.Income, Page.Expenses, Page.Worth, Page.More)
+private val shortLabels = mapOf(
+    Page.Overview to "Home", Page.Expenses to "Costs", Page.Worth to "Worth"
+)
+
 private val extras = listOf(Page.Goals, Page.Debt, Page.Scenarios, Page.Settings)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -43,7 +48,8 @@ fun LedgerApp(
     settings: DisplaySettings,
     storageError: Boolean,
     toggleVisibility: () -> Unit,
-    setTheme: (ThemeMode) -> Unit
+    setTheme: (ThemeMode) -> Unit,
+    security: @Composable () -> Unit = {}
 ) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
@@ -83,7 +89,7 @@ fun LedgerApp(
                             selected = page == tab || (tab == Page.More && page in extras),
                             onClick = { if (tab != page) openTab(tab) },
                             icon = { GlyphIcon(tab.icon) },
-                            label = { Text(tab.label) }
+                            label = { TabLabel(tab) }
                         )
                     }
                 }
@@ -98,25 +104,46 @@ fun LedgerApp(
                                 .padding(horizontal = 20.dp, vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            Text(screen.label, style = MaterialTheme.typography.headlineMedium)
+                            Text(screen.label, Modifier.semantics { heading() },
+                                style = MaterialTheme.typography.headlineMedium)
                             if (storageError) Text("Display preferences unavailable. Check device storage.",
                                 color = MaterialTheme.colorScheme.error)
                             when (screen) {
                                 Page.Overview -> Overview(::openTab)
-                                Page.More -> Menu(extras) { nav.navigate(it.name) { launchSingleTop = true } }
-                                Page.Settings -> Appearance(settings.theme, setTheme)
-                                else -> Panel {
-                                    Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        GlyphIcon(screen.icon)
-                                        Text(screen.empty, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
+                                Page.Income -> com.pj.ledger.ui.income.IncomeScreen()
+                                Page.Expenses -> com.pj.ledger.ui.expenses.ExpensesScreen()
+                                Page.Worth -> com.pj.ledger.ui.networth.NetWorthScreen {
+                                    openTab(Page.More)
+                                    nav.navigate(Page.Debt.name)
                                 }
+                                Page.Goals -> com.pj.ledger.ui.goals.GoalsScreen()
+                                Page.Debt -> com.pj.ledger.ui.debt.DebtScreen { openTab(Page.Income) }
+                                Page.More -> Menu(extras) { nav.navigate(it.name) { launchSingleTop = true } }
+                                Page.Settings -> {
+                                    Appearance(settings.theme, setTheme)
+                                    security()
+                                }
+                                Page.Scenarios -> com.pj.ledger.ui.scenarios.ScenariosScreen()
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TabLabel(tab: Page) {
+    val style = LocalTextStyle.current
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val width = measurer.measure(tab.label, style, maxLines = 1).size.width
+        val label = if (width > constraints.maxWidth) shortLabels[tab] ?: tab.label else tab.label
+        val semantics = if (label == tab.label) Modifier else Modifier.semantics {
+            contentDescription = tab.label
+        }
+        Text(label, semantics, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -130,24 +157,7 @@ private fun Panel(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun Overview(open: (Page) -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Wine, contentColor = Color.White) {
-        Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Total net income", style = MaterialTheme.typography.titleMedium)
-            Amount(null, MaterialTheme.typography.displaySmall)
-            HorizontalDivider(color = Color.White.copy(alpha = 0.25f))
-            Text("Monthly average · NZD", style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-    Text("Monthly cash flow", style = MaterialTheme.typography.titleMedium)
-    Panel {
-        listOf("Total expenses", "Net savings").forEachIndexed { index, name ->
-            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 18.dp))
-            Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(name, Modifier.weight(1f))
-                Amount(null, MaterialTheme.typography.titleMedium)
-            }
-        }
-    }
+    com.pj.ledger.ui.overview.OverviewScreen()
     Text("Your accounts", style = MaterialTheme.typography.titleMedium)
     Menu(listOf(Page.Income, Page.Expenses, Page.Worth), open)
 }

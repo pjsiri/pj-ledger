@@ -1,0 +1,89 @@
+package com.pj.ledger.domain.calculator
+
+import com.pj.ledger.data.local.entity.Employment
+import com.pj.ledger.data.local.entity.LeaveGrant
+import com.pj.ledger.data.local.entity.PayrollSettings
+import com.pj.ledger.domain.model.Frequency
+import java.math.BigDecimal
+import java.math.RoundingMode.HALF_EVEN
+import java.time.LocalDate
+
+/** Annual main-job planning rules. Amounts in cents, rates in basis points.
+ * https://www.ird.govt.nz/income-tax/income-tax-for-individuals/tax-codes-and-tax-rates-for-individuals/tax-rates-for-individuals
+ * https://www.ird.govt.nz/income-tax/income-tax-for-individuals/acc-clients-and-carers/acc-earners-levy-rates
+ * https://www.acc.co.nz/for-business/received-an-invoice/calculate-your-levies
+ * https://www.ird.govt.nz/-/media/project/ir/home/documents/forms-and-guides/ir300---ir399/ir335/ir335.pdf
+ * https://www.ird.govt.nz/kiwisaver/kiwisaver-employers/contributions-and-deductions/gross-pay-for-kiwisaver-and-complying-funds
+ * https://www.ird.govt.nz/kiwisaver/kiwisaver-individuals/growing-my-kiwisaver-account/employee-contributions-to-kiwisaver
+ */
+data class PayrollRules(
+    val start: LocalDate, val end: LocalDate, val brackets: List<Pair<Long, Int>>,
+    val levyCap: Long, val levyBps: Int, val threshold: Long, val repaymentBps: Int,
+    val employeeRates: List<Int>
+) {
+    companion object {
+        val year2027 = PayrollRules(
+            LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31),
+            listOf(0L to 1050, 1_560_000L to 1750, 5_350_000L to 3000,
+                7_810_000L to 3300, 18_000_000L to 3900),
+            15_664_100L, 175, 2_412_800L, 1200, listOf(0, 300, 350, 400, 600, 800, 1000)
+        )
+        fun on(date: LocalDate) = listOf(year2027).singleOrNull { date in it.start..it.end }
+    }
+
+    fun incomeTax(cents: Long): Long {
+        require(cents >= 0)
+        var total = BigDecimal.ZERO
+        brackets.forEachIndexed { i, (lower, rate) ->
+            val upper = brackets.getOrNull(i + 1)?.first ?: Long.MAX_VALUE
+            val portion = (minOf(cents, upper) - lower).coerceAtLeast(0)
+            total += portion.toBigDecimal() * rate.toBigDecimal()
+        }
+        return total.movePointLeft(4).setScale(0, HALF_EVEN).longValueExact()
+    }
+}
+
+private fun Long.percent(bps: Int) = (toBigDecimal() * bps.toBigDecimal())
+    .movePointLeft(4).setScale(0, HALF_EVEN).longValueExact()
+
+fun Employment.regularRate() = AnnualRate.of(salary, Frequency.YEARLY) +
+    AnnualRate.of(allowance, frequency, interval)
+
+fun leaveValue(salary: Long?, overrideCents: Long?, days: Long): Long? {
+    require(days >= 0)
+    return when {
+        overrideCents != null -> Math.multiplyExact(overrideCents, days)
+        salary != null -> (salary.toBigDecimal() * days.toBigDecimal())
+            .divide(260.toBigDecimal(), 0, HALF_EVEN).longValueExact()
+        else -> null
+    }
+}
+
+data class Payroll(
+    val regular: Long, val cashOut: Long, val taxable: Long, val tax: Long, val levy: Long,
+    val employee: Long, val employer: Long?, val compulsory: Long, val additional: Long,
+    val takeHome: Long
+)
+
+/** Current annual run rate plus actual taxable cash-outs in this tax year.
+ * All supplied extras must be ordinary liable employment pay. No tax credits or secondary job.
+ * Round gross then each annual deduction once. This does not reproduce pay-period withholding.
+ */
+fun PayrollRules.estimate(
+    job: Employment, choices: PayrollSettings, grants: List<LeaveGrant>, today: LocalDate
+): Payroll {
+    require(today in start..end && choices.employeeBps in employeeRates)
+    val regular = job.regularRate().yearlyCents()
+    val paid = grants.filter { it.paidDate?.let { day -> LocalDate.parse(day) in start..today } == true }
+        .fold(0L) { sum, grant -> Math.addExact(sum, requireNotNull(grant.paidCents)) }
+    val gross = Math.addExact(Math.addExact(regular, job.extras), paid)
+    val tax = incomeTax(gross)
+    val levy = minOf(gross, levyCap).percent(levyBps)
+    val employee = gross.percent(choices.employeeBps)
+    val balance = choices.loanBalance ?: 0L
+    val compulsory = minOf(balance, (gross - threshold).coerceAtLeast(0).percent(repaymentBps))
+    val additional = minOf(balance - compulsory, choices.voluntary)
+    val net = Math.subtractExact(gross - tax - levy - employee, compulsory + additional)
+    return Payroll(regular, paid, gross, tax, levy, employee, choices.employerBps?.let { gross.percent(it) },
+        compulsory, additional, net)
+}

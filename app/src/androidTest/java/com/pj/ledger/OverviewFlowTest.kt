@@ -1,0 +1,80 @@
+package com.pj.ledger
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.room.Room
+import androidx.test.platform.app.InstrumentationRegistry
+import com.pj.ledger.data.local.LedgerDatabase
+import com.pj.ledger.data.local.entity.*
+import com.pj.ledger.data.repository.*
+import com.pj.ledger.domain.model.*
+import com.pj.ledger.ui.components.LocalAmountsHidden
+import com.pj.ledger.ui.overview.Dashboard
+import com.pj.ledger.ui.theme.PJsLedgerTheme
+import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+
+class OverviewFlowTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun activeRecordsDriveTotalsAndPrivacy() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LedgerDatabase::class.java).build()
+        val bills = ExpenseRepository(db.expenseDao())
+        val income = IncomeRepository(db.incomeDao())
+        val jobs = EmploymentRepository(db.employmentDao())
+        val repo = OverviewRepository(jobs, income, bills, db.allocationDao(), db.goalDao())
+        val hidden = mutableStateOf(false)
+        val date = LocalDate.of(2026, 6, 1)
+        try {
+            runBlocking {
+                jobs.save(Employment("a", "Example", "Role", "2025-01", null, 0), null)
+                jobs.save(PayrollSettings())
+                income.save(RecurringIncome("n", "Example", 10000, Frequency.MONTHLY, IncomeStatus.CONFIRMED))
+                bills.save(Expense("b", "Example", "Water", 4000, Frequency.MONTHLY))
+            }
+            compose.setContent {
+                val state by repo.inputs.collectAsState(null)
+                PJsLedgerTheme(false) {
+                    CompositionLocalProvider(LocalAmountsHidden provides hidden.value) {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            state?.let {
+                                Dashboard(it.outlook(date)) { investments, cash ->
+                                    repo.save(AllocationPlan(investments.toLong() * 100, cash.toLong() * 100))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            fun waitFor(text: String) = compose.waitUntil(10000) {
+                compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            }
+            waitFor("Savings rate  60.0%")
+            compose.onNode(hasText("Yearly") and hasClickAction()).performClick()
+            compose.onNodeWithContentDescription("$720.00 NZD").assertExists()
+            compose.onNodeWithText("Set contributions").performScrollTo().performClick()
+            compose.onNodeWithText("Investments").performTextInput("10")
+            compose.onNodeWithText("Cash savings").performTextInput("5")
+            compose.onNodeWithText("Save").performClick()
+            waitFor("Edit contributions")
+            compose.onNodeWithContentDescription("$540.00 NZD").assertExists()
+            runBlocking { bills.setPaused("b", true) }
+            waitFor("Savings rate  100.0%")
+            compose.runOnIdle { hidden.value = true }
+            waitFor("Charts and outlook hidden")
+            compose.onAllNodesWithContentDescription("$1,200.00 NZD", useUnmergedTree = true).assertCountEquals(0)
+            compose.onNodeWithText("Savings rate  100.0%").assertDoesNotExist()
+            compose.onNodeWithText("Employment history").assertDoesNotExist()
+        } finally {
+            db.close()
+        }
+    }
+}

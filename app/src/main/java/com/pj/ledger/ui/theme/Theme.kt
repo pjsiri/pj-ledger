@@ -1,58 +1,30 @@
 package com.pj.ledger.ui.theme
 
-import android.app.Activity
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+private val Light = lightColorScheme(
+    primary = Wine, onPrimary = Color.White,
+    secondary = Teal, tertiary = Amber,
+    secondaryContainer = Color(0xFFF7DDE5), onSecondaryContainer = Wine,
+    background = Color(0xFFFBF8F5), surface = Color.White,
+    surfaceContainer = Color.White, surfaceVariant = Color(0xFFF6EEED),
+    onSurface = Color(0xFF241E21), onBackground = Color(0xFF241E21),
+    onSurfaceVariant = Color(0xFF695A60), outlineVariant = Color(0xFFE9DFDF)
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+private val Dark = darkColorScheme(
+    primary = Rose, onPrimary = Color(0xFF460C25),
+    secondary = Color(0xFF83D7C9), tertiary = Color(0xFFFFB381),
+    secondaryContainer = Color(0xFF592039), onSecondaryContainer = Rose,
+    background = Color(0xFF171618), surface = Color(0xFF242225),
+    surfaceContainer = Color(0xFF242225), surfaceVariant = Color(0xFF342D31),
+    onSurface = Color(0xFFF9F1F3), onBackground = Color(0xFFF9F1F3),
+    onSurfaceVariant = Color(0xFFD7C4CB), outlineVariant = Color(0xFF443B40)
 )
 
 @Composable
-fun PJsLedgerTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+fun PJsLedgerTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = if (darkTheme) Dark else Light, typography = Typography, content = content)
 }

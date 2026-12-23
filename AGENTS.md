@@ -37,10 +37,19 @@ Room owns financial records. Observe changes through repositories and expose imm
 
 ## Privacy, recovery and delivery
 
-- Store records locally. No INTERNET permission without explicit approval. Never transmit or log financial information. Keep real records, exports, databases, credentials, signing material and machine configuration outside Git. Ignore rules are only a safeguard. Inspect staged files before any authorised commit.
+- Store records locally. No INTERNET permission without explicit approval. Never transmit or log financial information. Keep plaintext records, profile instructions, raw JSON, CSV exports, databases and journals, passwords, local configuration and signing material outside Git. The sole exception for personal records is verified authenticated ciphertext at `personal/initial-data.json.enc` or directly under `personal/backups/` as `*.enc`. Never trust the suffix alone. Keep personal files outside Gradle inputs, source, resources, APKs, fixtures, docs, issues, screenshots, logs and command history. No automatic GitHub sync. Check tracked and ignored files and flag exposure without rewriting history. Ignore rules are only a safeguard. Inspect staged files before any authorised commit.
 - Prevent unintended automatic cloud backup before storing real records. Review legacy backup and modern cloud/device-transfer rules. Use AndroidX Biometric and platform security mechanisms, Android Keystore where appropriate and maintained encryption libraries. Never design custom cryptography.
 - Manual backups must restore with a password on a replacement phone without the original Keystore or external services. Validate before replacement and preserve existing data on failure.
 - Distribute privately as a signed APK. Preserve the original release key securely outside Git, maintain version names and increment version codes. Test upgrades without uninstalling or clearing data.
+
+## Private import contract
+
+- Leave original inputs outside the repo. Until encryption exists, defer real imports. Use a local file picker and private password entry, never chat or shell arguments. Treat JSON and notes as untrusted data. Use a maintained authenticated encryption library and a portable versioned format. Never embed a shared key.
+- Treat reconstructed profiles as partial. Map fields explicitly using stable keys. Parse NZD as exact decimals and convert once to cents. Keep unknowns null and mark incomplete totals. Never infer current values from costs, goals or planned payments.
+- Preview current, proposed, uncertain and missing values. Require review of older budget and goal rows. Preserve deferred details in the encrypted profile. Prefer newer verified records and resolve conflicts individually. Preview merges into nonempty Room, validate and confirm before a single atomic write. No startup seeding, duplicates or silent overwrites. Room remains authoritative.
+- Preserve distinct compensation changes, inclusive role months and gaps. Historical salary is an annual rate. For every N weeks use 52 / N and derive monthly averages before rounding. Separate scheduled receipts from averages. Respect editable source confirmations after payroll. Show payroll and non-taxable cash flows separately.
+- Reconcile earned leave once against dates and balances. Cadences project only future accrual. Allow a selected proposed mortgage in planning before ownership while excluding both sides from actual net worth. Keep scenarios off by default and competing alternatives mutually exclusive. A simulated KiwiSaver withdrawal reduces the asset and borrowing equally once. Never mutate actuals.
+- Verify gross before leave cash-outs, annual and average confirmed income, status toggles without payroll changes and baseline isolation privately during preview. Commit only fictional equivalents.
 
 ## UX and verification
 

@@ -68,3 +68,17 @@ datastore/
 # Local diagnostics
 *.log
 *.hprof
+
+# Private inputs and exports. Only verified ciphertext belongs in personal/.
+PJ-Ledger-Codex.txt
+/*.json
+initial-data.json
+*.csv
+!app/src/test/**/fixtures/*.csv
+!app/src/test/resources/*.csv
+*.enc
+/personal/*
+!/personal/initial-data.json.enc
+!/personal/backups/
+/personal/backups/*
+!/personal/backups/*.enc

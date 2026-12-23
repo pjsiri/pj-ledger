@@ -1,6 +1,6 @@
 # PJ's Ledger development roadmap
 
-Phase 0 inspection and planning complete. **Await owner approval before Phase 1.**
+Phase 1 foundation checkpoint. The Compose shell, navigation, display preferences, amount masking and backup exclusions are in place. The build, three local tests and three API 37 emulator tests passed. Check layout, accessibility and preference persistence on the S26+ before closing Phase 1. Financial screens are placeholders.
 All later phases are planned. Follow AGENTS.md for financial rules, privacy, engineering and phase handoffs. Update this file as work progresses.
 
 ## 0 · Project inspection
@@ -54,7 +54,14 @@ Combine dated changes to compensation, benefits, days in lieu, expenses, debt, r
 
 - Add optional biometric lock, inactivity/background relocking and optional screenshot and recents protection. Verify global masking including charts and accessibility. Recheck backup policies.
 - Use the Storage Access Framework for user-selected portable encrypted password backups. Version and validate exports, confirm replacement, restore atomically, show last successful backup and test wrong passwords, corruption, interruption and replacement-device recovery. Offer optional section CSV exports.
-- Plan a local import from an owner-provided website export. Test with fictional fixtures and reconcile totals before any real migration.
+- Implement the private import contract in AGENTS.md with a local picker, private password prompt, authenticated encryption, stable keys, field-level review and atomic Room merge. Preserve unresolved rows in the encrypted profile. Test with fictional fixtures including repeat imports, missing values and rollback. Reconcile privately before migrating. Leave the hosted site unchanged.
+
+### Manual recovery workflow once implemented
+
+1. On the phone select the external source privately, preview and confirm reviewed records. Keep the encrypted original profile separate from subsequent Room backups.
+2. Export a password-protected backup to a local location using the system picker. Verify recovery on an isolated installation before relying on it. Store the password separately.
+3. Transfer only authenticated ciphertext by USB to the computer. Use `personal/initial-data.json.enc` for the initial encrypted profile and `personal/backups/<date>.enc` for subsequent backups. Never rename plaintext to simulate encryption.
+4. For an explicitly authorised manual backup, stage only the exact verified file, inspect staged paths, then commit and push manually. No automatic sync. Keep a separate recoverable offline copy.
 
 ## 11 · Private release
 

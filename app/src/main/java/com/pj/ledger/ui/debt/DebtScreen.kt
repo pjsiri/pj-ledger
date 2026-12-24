@@ -1,6 +1,5 @@
 package com.pj.ledger.ui.debt
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -15,13 +14,14 @@ import java.util.Locale
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import com.pj.ledger.ui.components.AddEntryButton
 import com.pj.ledger.ui.components.EmptyHint
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -84,8 +84,15 @@ private fun DebtOutlook(state: DebtState) {
         Metric("Current debt", points.first())
         Metric(if (month == 0) "Today" else "Estimated · " + date, points[month])
         val colors = MaterialTheme.colorScheme
+        val haptics = LocalHapticFeedback.current
         fun select(x: Float, width: Int) {
-            if (width > 0) month = (x * points.size / width).toInt().coerceIn(points.indices)
+            if (width > 0) {
+                val next = (x * points.size / width).toInt().coerceIn(points.indices)
+                if (next != month) {
+                    month = next
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+            }
         }
         Canvas(Modifier.fillMaxWidth().height(115.dp)
             .semantics {
@@ -125,23 +132,12 @@ private fun DebtOutlook(state: DebtState) {
 
 @Composable
 private fun Panel(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            content()
-        }
-    }
+    com.pj.ledger.ui.components.LedgerCard(title = title, content = content)
 }
 
 @Composable
-private fun Metric(label: String, cents: Long?) {
-    FlowRow(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, Modifier.padding(end = 8.dp))
-        Amount(cents, MaterialTheme.typography.titleMedium)
-    }
-}
+private fun Metric(label: String, cents: Long?) =
+    com.pj.ledger.ui.components.LedgerMetric(label, cents)
 
 @Composable
 private fun StudentCard(state: DebtState, openIncome: () -> Unit, edit: (DebtDraft) -> Unit) {

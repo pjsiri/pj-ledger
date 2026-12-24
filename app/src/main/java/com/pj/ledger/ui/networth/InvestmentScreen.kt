@@ -1,9 +1,7 @@
 package com.pj.ledger.ui.networth
 
-import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,24 +26,22 @@ internal fun InvestmentScreen() {
         return
     }
     val accounts = worth.currentAssets.filter { it.kind == AssetKind.INVESTMENT || it.kind == AssetKind.KIWISAVER }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Portfolio including KiwiSaver", style = MaterialTheme.typography.titleMedium)
-            when {
-                accounts.isEmpty() -> Text("Add an investment balance to get started.")
-                accounts.any { it.cents == null } -> Text("Enter missing balances to see your portfolio total.")
-                else -> Amount(accounts.sumOf { requireNotNull(it.cents) }, MaterialTheme.typography.headlineMedium)
-            }
-            Text("These accounts share their balances with Net Worth. Goal targets are excluded.")
+    LedgerCard(
+        title = "Portfolio including KiwiSaver",
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        when {
+            accounts.isEmpty() -> Text("Add an investment balance to get started.")
+            accounts.any { it.cents == null } -> Text("Enter missing balances to see your portfolio total.")
+            else -> Amount(accounts.sumOf { requireNotNull(it.cents) }, MaterialTheme.typography.headlineMedium)
         }
+        Text("These accounts share their balances with Net Worth. Goal targets are excluded.")
     }
     accounts.forEach { asset ->
-        OutlinedCard(onClick = { model.edit(AssetDraft(asset)) }, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(asset.name, style = MaterialTheme.typography.titleMedium)
-                Text(asset.kind.label + if (asset.estimated) " · estimated" else "")
-                if (asset.cents == null) Text("Enter balance ›") else Amount(asset.cents, MaterialTheme.typography.titleLarge)
-            }
+        LedgerCard(onClick = { model.edit(AssetDraft(asset)) }) {
+            Text(asset.name, style = MaterialTheme.typography.titleMedium)
+            Text(asset.kind.label + if (asset.estimated) " · estimated" else "")
+            if (asset.cents == null) Text("Enter balance ›") else Amount(asset.cents, MaterialTheme.typography.titleLarge)
         }
     }
     AddEntryButton("Add investment") { model.edit(AssetDraft().apply { kind = AssetKind.INVESTMENT }) }

@@ -13,7 +13,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import com.pj.ledger.data.local.entity.Employment
@@ -65,6 +67,7 @@ internal fun EmploymentChart(jobs: List<Employment>, gross: Boolean, month: Stri
     fun point(i: Int, width: Float, height: Float) =
         Offset(x(index(rows[i].start)) * width, y(i) * height)
 
+    val haptics = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Canvas(Modifier.fillMaxWidth().height(190.dp).padding(horizontal = 12.dp, vertical = 6.dp)
             .semantics { contentDescription = "Employment history. Use Previous or Next to inspect each pay change." }
@@ -75,8 +78,13 @@ internal fun EmploymentChart(jobs: List<Employment>, gross: Boolean, month: Stri
                     fun nearest(p: Offset) = points.indices.minBy { (points[it] - p).getDistanceSquared() }
                     val start = nearest(down.position)
                     val grabbed = (points[start] - down.position).getDistance() <= 26.dp.toPx()
+                    var lastHaptic = active
                     var tracking = grabbed
                     if (grabbed) {
+                        if (start != lastHaptic) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            lastHaptic = start
+                        }
                         selected = rows[start].id
                         down.consume()
                     }
@@ -100,6 +108,10 @@ internal fun EmploymentChart(jobs: List<Employment>, gross: Boolean, month: Stri
                                 change.consume()
                                 val hit = chartPosition(points, change.position, grabbed)
                                 cursor = hit.first
+                                if (hit.second != lastHaptic) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    lastHaptic = hit.second
+                                }
                                 selected = rows[hit.second].id
                             }
                         }

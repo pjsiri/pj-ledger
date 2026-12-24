@@ -1,6 +1,5 @@
 package com.pj.ledger.ui.overview
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -21,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -174,25 +175,17 @@ internal fun Dashboard(
 
 @Composable
 internal fun Block(title: String, body: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            body()
-        }
-    }
+    LedgerCard(
+        title = title,
+        accentTitle = true,
+        showDivider = true,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        content = body
+    )
 }
 
 @Composable
-private fun Value(label: String, cents: Long?) {
-    FlowRow(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, Modifier.padding(end = 10.dp))
-        Amount(cents, MaterialTheme.typography.titleMedium)
-    }
-}
+private fun Value(label: String, cents: Long?) = LedgerMetric(label, cents)
 
 @Composable
 private fun SpendingRing(plan: ExpensePlan, monthly: Boolean, fix: (List<Expense>) -> Unit) {
@@ -222,6 +215,7 @@ private fun SpendingRing(plan: ExpensePlan, monthly: Boolean, fix: (List<Expense
             val angle = (Math.toDegrees(atan2(delta.y, delta.x).toDouble()) + 450.0) % 360.0
             return angles.indices.firstOrNull { angles[it] > 0f && angle < edges[it + 1] }
         }
+        val haptics = LocalHapticFeedback.current
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(188.dp).semantics {
                 contentDescription = "Spending breakdown. Tap or drag around the ring to inspect categories."
@@ -233,13 +227,19 @@ private fun SpendingRing(plan: ExpensePlan, monthly: Boolean, fix: (List<Expense
                     val initial = sliceAt(down.position, size.width, size.height, 0.24f, 0.54f)
                     if (initial != null) {
                         var current: Int = initial
+                        if (selected != rows[current].key) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
                         selected = rows[current].key
                         down.consume()
                         while (true) {
                             val change = awaitPointerEvent().changes.singleOrNull() ?: break
                             if (change.id != down.id || change.isConsumed) break
                             val hit = sliceAt(change.position, size.width, size.height, 0.15f, Float.POSITIVE_INFINITY)
-                            if (hit != null) current = hit
+                            if (hit != null && hit != current) {
+                                current = hit
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
                             selected = rows[current].key
                             change.consume()
                             if (!change.pressed) break

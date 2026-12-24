@@ -95,45 +95,43 @@ fun GoalsScreen(summary: Boolean = false, investmentsOnly: Boolean = false, open
         val row = GoalProgress(goal, worth, today, last)
         val due = goal.nextDeposit(last)
         val portfolio = !investmentsOnly && goal.isPortfolio(worth)
-        OutlinedCard(onClick = {
+        LedgerCard(onClick = {
             if (portfolio) openInvestments() else editing = goal.id
-        }, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(goal.name, style = MaterialTheme.typography.titleMedium)
-                Text((row.balance?.let(::formatNzd) ?: "Unknown") + " of " + formatNzd(goal.target))
-                row.percent?.let { pct ->
-                    LinearProgressIndicator(progress = { (pct.toFloat() / 100).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                    Text("$pct% · " + if (row.remaining == 0L) "Reached" else formatNzd(requireNotNull(row.remaining)) + " left")
+        }) {
+            Text(goal.name, style = MaterialTheme.typography.titleMedium)
+            Text((row.balance?.let(::formatNzd) ?: "Unknown") + " of " + formatNzd(goal.target))
+            row.percent?.let { pct ->
+                LinearProgressIndicator(progress = { (pct.toFloat() / 100).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                Text("$pct% · " + if (row.remaining == 0L) "Reached" else formatNzd(requireNotNull(row.remaining)) + " left")
+            }
+            if (goal.assetId != null) Text(row.asset?.let { it.name + if (it.estimated) " · estimated" else "" }
+                ?: "Linked asset outside current net worth")
+            if (summary && portfolio) Text("View investments ›", color = MaterialTheme.colorScheme.primary)
+            if (!portfolio && !investmentsOnly) {
+                if (goal.assetId == null) {
+                    TextButton({ balanceId = goal.id }) { Text("Edit current balance") }
+                } else row.asset?.let { asset ->
+                    TextButton({ balances.edit(AssetDraft(asset)) }) { Text("Edit current balance") }
                 }
-                if (goal.assetId != null) Text(row.asset?.let { it.name + if (it.estimated) " · estimated" else "" }
-                    ?: "Linked asset outside current net worth")
-                if (summary && portfolio) Text("View investments ›", color = MaterialTheme.colorScheme.primary)
-                if (!portfolio && !investmentsOnly) {
-                    if (goal.assetId == null) {
-                        TextButton({ balanceId = goal.id }) { Text("Edit current balance") }
-                    } else row.asset?.let { asset ->
-                        TextButton({ balances.edit(AssetDraft(asset)) }) { Text("Edit current balance") }
-                    }
-                }
-                if (due != null && (!summary || due <= today)) {
-                    Text((if (due < today) "Overdue" else "Next deposit") + " · $due · " + formatNzd(goal.contribution))
-                    if (due <= today) {
-                        TextButton({ pending = PendingDeposit(goal, due, row.balance, row.asset?.name) }) {
-                            Text("Review deposit")
-                        }
-                    }
-                    if (!summary) {
-                        val projected = row.projectedThrough(today.plusMonths(12).minusDays(1))
-                        if (projected != null) Text("In 12 months · " + formatNzd(projected))
-                        Text("From today’s balance, excluding overdue deposits and growth.",
-                            style = MaterialTheme.typography.bodySmall)
+            }
+            if (due != null && (!summary || due <= today)) {
+                Text((if (due < today) "Overdue" else "Next deposit") + " · $due · " + formatNzd(goal.contribution))
+                if (due <= today) {
+                    TextButton({ pending = PendingDeposit(goal, due, row.balance, row.asset?.name) }) {
+                        Text("Review deposit")
                     }
                 }
                 if (!summary) {
-                    goal.targetDay?.let { Text("Target date · " + LocalDate.ofEpochDay(it)) }
-                    if (row.remaining != 0L) Text("Estimated completion · " + (row.completion ?: "Unavailable"))
-                    TextButton({ editing = goal.id }) { Text("Edit goal") }
+                    val projected = row.projectedThrough(today.plusMonths(12).minusDays(1))
+                    if (projected != null) Text("In 12 months · " + formatNzd(projected))
+                    Text("From today’s balance, excluding overdue deposits and growth.",
+                        style = MaterialTheme.typography.bodySmall)
                 }
+            }
+            if (!summary) {
+                goal.targetDay?.let { Text("Target date · " + LocalDate.ofEpochDay(it)) }
+                if (row.remaining != 0L) Text("Estimated completion · " + (row.completion ?: "Unavailable"))
+                TextButton({ editing = goal.id }) { Text("Edit goal") }
             }
         }
     }

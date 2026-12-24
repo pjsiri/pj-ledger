@@ -1,6 +1,5 @@
 package com.pj.ledger.ui.networth
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -124,23 +123,11 @@ private fun change(current: Long, previous: Long): Long? = try {
 }
 
 @Composable
-private fun Metric(label: String, cents: Long?) {
-    FlowRow(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, Modifier.padding(end = 8.dp))
-        Amount(cents, MaterialTheme.typography.titleMedium)
-    }
-}
+private fun Metric(label: String, cents: Long?) = LedgerMetric(label, cents)
 
 @Composable
 private fun Panel(title: String, body: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            body()
-        }
-    }
+    LedgerCard(title = title, content = body)
 }
 
 @Composable

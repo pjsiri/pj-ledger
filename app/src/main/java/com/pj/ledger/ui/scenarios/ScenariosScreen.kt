@@ -75,27 +75,25 @@ fun ScenariosScreen(summary: Boolean = false, monthlyPreview: Boolean = true) {
     Text("Select to preview together. Apply saves one change after review.", style = MaterialTheme.typography.bodySmall)
     for (row in state.rows) key(row.id) {
         val selected = row in state.selected
-        OutlinedCard(Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(
+        LedgerCard(
             containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
-        )) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Row {
-                    Text(row.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    FilterChip(selected, { model.repo.select(row, !selected) },
-                        { Text(if (selected) "Selected" else "Preview") })
-                }
-                val value = row.value?.let {
-                    if (row.change in setOf(Change.RATE, Change.RAISE, Change.KIWISAVER)) it.decimalText() + "%"
-                    else formatNzd(it)
-                }
-                Text(listOfNotNull(row.change.label, value).joinToString(" · "))
-                val source = row.source?.let { state.inputs.sources(row.change)?.get(it) }
-                Text(listOfNotNull(source, LocalDate.ofEpochDay(row.effectiveDay).toString()).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton({ editing = row.id }) { Text("Edit") }
-                    ApplyScenarioButton(model, row)
-                }
+        ) {
+            Row {
+                Text(row.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                FilterChip(selected, { model.repo.select(row, !selected) },
+                    { Text(if (selected) "Selected" else "Preview") })
+            }
+            val value = row.value?.let {
+                if (row.change in setOf(Change.RATE, Change.RAISE, Change.KIWISAVER)) it.decimalText() + "%"
+                else formatNzd(it)
+            }
+            Text(listOfNotNull(row.change.label, value).joinToString(" · "))
+            val source = row.source?.let { state.inputs.sources(row.change)?.get(it) }
+            Text(listOfNotNull(source, LocalDate.ofEpochDay(row.effectiveDay).toString()).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton({ editing = row.id }) { Text("Edit") }
+                ApplyScenarioButton(model, row)
             }
         }
     }
@@ -152,9 +150,8 @@ private fun ComparisonCard(pair: Comparison, monthly: Boolean, summary: Boolean)
     val b = pair.proposed
     fun AnnualRate?.amount() = runCatching { if (monthly) this?.monthlyCents() else this?.yearlyCents() }.getOrNull()
     fun Long?.annual() = this?.let { AnnualRate.of(it, Frequency.YEARLY) }.amount()
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            var details by rememberSaveable { mutableStateOf(false) }
+    LedgerCard {
+        var details by rememberSaveable { mutableStateOf(false) }
             if (!summary) IncomeBars(a.flow.income.net.amount(), b.flow.income.net.amount(), monthly)
             HorizontalDivider()
             SideBySide("Current", "With changes")
@@ -189,7 +186,6 @@ private fun ComparisonCard(pair: Comparison, monthly: Boolean, summary: Boolean)
             }
         }
     }
-}
 
 @Composable
 private fun Metric(label: String, before: Long?, after: Long?, lower: Boolean = false) {

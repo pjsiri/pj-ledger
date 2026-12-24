@@ -1,6 +1,5 @@
 package com.pj.ledger.ui.expenses
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -152,10 +151,7 @@ private fun Breakdown(plan: ExpensePlan, monthly: Boolean, fix: (List<Expense>) 
 
 @Composable
 private fun ExpensePanel(content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
-    }
+    com.pj.ledger.ui.components.LedgerCard(content = content)
 }
 
 @Composable

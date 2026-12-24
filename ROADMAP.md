@@ -123,8 +123,9 @@ Version 1.14 (16) completes the final pre-release polish and readiness checks:
 - Updated Overview charts so the employment history chart highlights the current role immediately on load and the spending ring supports smooth drag/slide scrubbing with a live centre category label.
 - Verified the merged release manifest (no `INTERNET` permission, `allowBackup="false"`, full cloud/device-transfer exclusions, only `MainActivity` exported), R8 optimization rules (`kotlinx.serialization`, Room, and Nimbus preserved with zero stripped backup/crypto classes), Git hygiene (no tracked secrets or personal data), and lint (0 errors, 18 dependency-version notices).
 - Added independent worked IRD/ACC payroll verification examples for 2026–27 and 2027–28 plus overtime calculation checks in `PayrollTest.kt`. Updated `RECOVERY.md` (payload v3 reference) and added `README.md`.
+- Version `1.14.1` (`17`) fixes an immediate release startup crash (`IllegalAccessError: Class kotlin.sequences.d extended by class gy1 is inaccessible`) caused by AGP 9.5.3 `optimization.packageScope` repackaging Kotlin stdlib's `SequencesKt` hierarchy across packages. Disabled `optimization` for the private release build until full R8 without `packageScope` is verified on device.
 
-Remaining owner-only steps: sign the release APK with the private release key outside Git, rehearse a password-protected restore on an isolated installation using fictional data, install the signed upgrade in place on the Galaxy S26+, and complete the final physical-device lock, screenshot-policy, offline, TalkBack, and 150% font-scale checks. No public release is authorised.
+Remaining owner-only steps: sign and install `1.14.1` with the private release key outside Git, rehearse a password-protected restore on an isolated installation using fictional data, and complete the final physical-device lock, screenshot-policy, offline, TalkBack, and 150% font-scale checks. No public release is authorised.
 
 ### 11.1 · UI and navigation polish
 

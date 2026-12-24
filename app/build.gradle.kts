@@ -16,17 +16,18 @@ android {
         applicationId = "com.pj.ledger"
         minSdk = 28
         targetSdk = 37
-        versionCode = 16
-        versionName = "1.14"
+        versionCode = 17
+        versionName = "1.14.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
+            // AGP 9 packageScope optimization mis-repackaged kotlin.sequences subclasses,
+            // causing an IllegalAccessError at launch on ART.
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }

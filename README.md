@@ -40,7 +40,7 @@ Designed for New Zealand personal finance (`NZD`, `en-NZ`, `Pacific/Auckland`, 2
 Requires Android Studio / JDK 11+ and Android SDK 37 (`minSdk 28`, `targetSdk 37`).
 
 ```powershell
-# Full build: compiles debug & release (R8 optimized), runs lint and JVM unit tests
+# Full build: compiles debug & release, runs lint and JVM unit tests
 .\gradlew.bat build
 
 # Focused unit tests only
@@ -52,7 +52,7 @@ Requires Android Studio / JDK 11+ and Android SDK 37 (`minSdk 28`, `targetSdk 37
 
 The current release configuration targets:
 - **Application ID / namespace:** `com.pj.ledger`
-- **Version:** `1.14` (`versionCode 16`)
+- **Version:** `1.14.1` (`versionCode 17`)
 - **Gradle stack:** AGP `9.5.3`, Kotlin `2.2.10`, Compose BOM `2026.02.01`, Room `2.8.4`, Navigation Compose `2.9.7`, DataStore `1.2.0`, Biometric `1.1.0`, Fragment `1.8.9`, Nimbus JOSE+JWT `10.9.1`, kotlinx-serialization `1.8.1`.
 
 ## Private Release & Signing

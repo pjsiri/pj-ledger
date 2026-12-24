@@ -78,7 +78,7 @@ internal fun ScenarioEditor(model: ScenarioViewModel, state: ScenarioState, old:
                 (runCatching { PayrollRules.on(day.planDate()) }.getOrNull()?.employeeRates
                     ?.joinToString { it.toLong().decimalText() } ?: "No verified rules"))
             Change.LEAVE -> Text("Assumes approval on the effective date and uses unpaid eligible days only.")
-            Change.INVEST -> Text("Goal contributions still set the minimum allocation.")
+            Change.INVEST -> Text("Goal contributions set the minimum. Unset monthly targets start at zero.")
             Change.STUDENT -> Text("Assumes the balance is cleared independently of this budget.")
             else -> Unit
         }

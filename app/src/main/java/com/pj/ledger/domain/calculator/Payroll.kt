@@ -28,7 +28,15 @@ data class PayrollRules(
                 7_810_000L to 3300, 18_000_000L to 3900),
             15_664_100L, 175, 2_412_800L, 1200, listOf(0, 300, 350, 400, 600, 800, 1000)
         )
-        fun on(date: LocalDate) = listOf(year2027).singleOrNull { date in it.start..it.end }
+        // IRD payroll business rules 2027/28, §§1.7–1.8. Main-job tax brackets,
+        // student loan threshold and employee KiwiSaver options remain unchanged.
+        // https://www.ird.govt.nz/-/media/project/ir/home/documents/digital-service-providers/software-providers/payroll-calculations-business-rules-specifications/payroll-calculations-and-business-rules-specification.pdf
+        // https://www.acc.co.nz/about-us/our-levies-2/levy-results
+        val year2028 = year2027.copy(
+            start = LocalDate.of(2027, 4, 1), end = LocalDate.of(2028, 3, 31),
+            levyCap = 16_024_400L, levyBps = 183
+        )
+        fun on(date: LocalDate) = listOf(year2027, year2028).singleOrNull { date in it.start..it.end }
     }
 
     fun incomeTax(cents: Long): Long {

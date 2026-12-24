@@ -16,8 +16,8 @@ android {
         applicationId = "com.pj.ledger"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 9
+        versionName = "1.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -46,6 +46,8 @@ room {
 dependencies {
     implementation(libs.serialization.json)
     implementation(libs.biometric)
+    // Biometric alone resolves Fragment 1.2.5, which rejects Activity Result request codes.
+    implementation(libs.androidx.fragment)
     implementation(libs.nimbus)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)

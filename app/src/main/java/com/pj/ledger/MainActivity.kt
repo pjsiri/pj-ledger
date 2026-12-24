@@ -10,10 +10,6 @@ import androidx.biometric.BiometricPrompt
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.runtime.*
 import androidx.compose.material3.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -112,15 +108,9 @@ class MainActivity : FragmentActivity() {
             PJsLedgerTheme(dark) {
                 RecoveryHost(recovery, !settings.hidden && (!settings.lock || unlocked))
                 if (settings.lock && !unlocked) {
-                    Surface(Modifier.fillMaxSize()) {
-                        Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("PJ’s Ledger is locked", style = MaterialTheme.typography.titleLarge)
-                            notice?.let { Text(it) }
-                            Button({ authenticate(false) }) { Text("Unlock") }
-                        }
-                    }
-                } else LedgerApp(settings, error, model::toggleVisibility, model::setTheme) {
+                    com.pj.ledger.ui.components.LockedLedger(notice) { authenticate(false) }
+                } else key(recovery.generation) {
+                    LedgerApp(settings, error, model::toggleVisibility, model::setTheme) {
                     Text("Security", style = MaterialTheme.typography.titleMedium)
                     Text("Lock on leaving the app or after five minutes idle. Unlock with biometrics or your device credential.")
                     if (settings.lock) {
@@ -132,6 +122,7 @@ class MainActivity : FragmentActivity() {
                     FilterChip(settings.secure || settings.lock, { model.setSecure(!settings.secure) },
                         { Text("Protect screen") }, enabled = !settings.lock)
                     RecoverySettings(recovery, settings.lastBackup, settings.hidden)
+                    }
                 }
             }
         }

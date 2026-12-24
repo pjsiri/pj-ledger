@@ -7,6 +7,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.pj.ledger.ui.components.AddEntryButton
+import com.pj.ledger.ui.components.EmptyHint
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
@@ -41,15 +43,17 @@ internal fun DebtContent(model: DebtViewModel, openIncome: () -> Unit) {
     }
     val hidden = LocalAmountsHidden.current
     if (hidden) Text("Show amounts to edit debts and see payoff projections.")
-    Button({ model.edit(DebtDraft()) }, enabled = !hidden) { Text("Add debt") }
+    AddEntryButton("Add debt", enabled = !hidden) { model.edit(DebtDraft()) }
     StudentCard(state, openIncome, model::edit)
     for (debt in state.records.debts) {
         key(debt.id) {
             DebtCard(debt, state.plans[debt.id], state.date) { model.edit(DebtDraft(debt)) }
         }
     }
-    Text("Estimates use equal interest periods and no fees. Update balances and next payment dates manually. Projections never post transactions.",
-        style = MaterialTheme.typography.bodyMedium)
+    if (state.records.debts.isEmpty()) {
+        EmptyHint("No other debts", "Add a mortgage, credit card or loan to estimate repayments.")
+    } else Text("Estimates assume equal periods and no fees. Update balances and due dates manually.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (!hidden) model.draft?.let { key(it) { DebtEditor(it, state, model) } }
 }
 

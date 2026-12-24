@@ -7,7 +7,7 @@ import com.pj.ledger.data.local.LedgerDatabase
 internal class RecoveryRepository(private val db: LedgerDatabase) {
     private val dao = db.archiveDao()
 
-    private suspend fun snapshot() = Archive(1,
+    private suspend fun snapshot() = Archive(2,
         dao.jobs(),
         dao.payroll(),
         dao.leave(),
@@ -20,7 +20,8 @@ internal class RecoveryRepository(private val db: LedgerDatabase) {
         dao.assets(),
         dao.history(),
         dao.goals(),
-        dao.scenarios()
+        dao.scenarios(),
+        dao.deposits()
     )
 
     suspend fun read() = db.withTransaction { snapshot() }
@@ -30,6 +31,7 @@ internal class RecoveryRepository(private val db: LedgerDatabase) {
         proposed.validated()
         db.withTransaction {
             require(snapshot() == reviewed) { "Records changed during review." }
+            dao.clearDeposits()
             dao.clearScenario()
             dao.clearGoal()
             dao.clearWorthSnapshot()
@@ -56,6 +58,7 @@ internal class RecoveryRepository(private val db: LedgerDatabase) {
             dao.insertWorthSnapshot(proposed.history)
             dao.insertGoal(proposed.goals)
             dao.insertScenario(proposed.scenarios)
+            dao.insertDeposits(proposed.deposits)
             val actual = snapshot().document()
             val expected = proposed.document()
             check(primaryKeys.keys.all { table ->

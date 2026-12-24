@@ -12,6 +12,7 @@ kotlin = "2.2.10"
 composeBom = "2026.02.01"
 
 [libraries]
+androidx-fragment = { module = "androidx.fragment:fragment", version = "1.8.9" }
 nimbus = { module = "com.nimbusds:nimbus-jose-jwt", version = "10.9.1" }
 biometric = { module = "androidx.biometric:biometric", version = "1.1.0" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.8.1" }

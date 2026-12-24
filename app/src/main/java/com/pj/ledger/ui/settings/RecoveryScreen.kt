@@ -20,6 +20,7 @@ import kotlinx.serialization.json.*
 import com.pj.ledger.ui.components.formatNzd
 import com.pj.ledger.domain.calculator.*
 import com.pj.ledger.domain.model.*
+import com.pj.ledger.data.local.entity.plannedExpenses
 import com.pj.ledger.data.repository.EmploymentRecords
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -36,7 +37,25 @@ internal fun RecoverySettings(model: RecoveryViewModel, last: String?, hidden: B
         OutlinedButton({ model.begin(Task.OPEN) }) { Text("Restore or import encrypted file") }
         OutlinedButton({ model.begin(Task.SEAL) }) { Text("Encrypt a JSON profile") }
         TextButton({ model.begin(Task.CSV) }) { Text("Export section as CSV") }
+        HorizontalDivider()
+        TextButton({ model.begin(Task.WIPE) }) {
+            Text("Wipe financial records", color = MaterialTheme.colorScheme.error)
+        }
     }
+}
+
+private fun displayField(field: String, value: JsonElement?): String {
+    if (value == null) return "Missing"
+    if (value is JsonNull) return "Unknown"
+    val raw = value.jsonPrimitive
+    val number = raw.longOrNull
+    if (number != null && field in setOf("cents", "salary", "allowance", "hourly", "extras",
+            "loanBalance", "voluntary", "balance", "original", "payment", "target",
+            "contribution", "saved", "extra", "dailyOverride", "paidCents")) return formatNzd(number)
+    if (number != null && field.endsWith("Bps")) return java.math.BigDecimal.valueOf(number, 2).toPlainString() + "%"
+    if (number != null && (field.endsWith("Day") || field == "firstDue"))
+        return runCatching { LocalDate.ofEpochDay(number).toString() }.getOrDefault("Invalid date")
+    return raw.content
 }
 
 private fun comparison(before: Archive, after: Archive): List<String> {
@@ -47,6 +66,8 @@ private fun comparison(before: Archive, after: Archive): List<String> {
             RecurringIncome(it.id, it.name, it.cents, it.frequency, it.status, it.interval,
                 it.startDay?.let(LocalDate::ofEpochDay), it.endDay?.let(LocalDate::ofEpochDay), it.notes)
         }, date)
+        val expenses = plannedExpenses(snapshot.expenses, snapshot.debts).expensePlanOn(date)
+        val cashFlow = CashFlow(income, expenses, snapshot.allocations.singleOrNull(), snapshot.goals)
         return linkedMapOf(
             "Annual regular gross" to income.current?.regularRate()?.yearlyCents(),
             "Annual leave payouts" to income.pay?.cashOut,
@@ -54,7 +75,9 @@ private fun comparison(before: Archive, after: Archive): List<String> {
             "Confirmed non-taxable" to income.confirmed?.yearlyCents(),
             "Including proposed non-taxable" to income.potential?.yearlyCents(),
             "Annual net income" to income.net?.yearlyCents(),
-            "Average monthly net" to income.net?.monthlyCents()
+            "Average monthly net" to income.net?.monthlyCents(),
+            "Monthly expenses" to cashFlow.spending?.monthlyCents(),
+            "Monthly savings" to cashFlow.savings?.monthlyCents()
         )
     }
     val original = values(before)
@@ -81,6 +104,17 @@ internal fun RecoveryHost(model: RecoveryViewModel, visible: Boolean) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         model.picked(if (it.resultCode == Activity.RESULT_OK) it.data?.data else null)
     }
+    fun openPicker(name: String? = null) {
+        try {
+            launcher.launch(documentIntent(name))
+        } catch (_: android.content.ActivityNotFoundException) {
+            model.pickerFailed()
+        } catch (_: SecurityException) {
+            model.pickerFailed()
+        } catch (_: IllegalArgumentException) {
+            model.pickerFailed()
+        }
+    }
     if (!visible) return
     val task = model.task
     if (task == null) {
@@ -94,7 +128,7 @@ internal fun RecoveryHost(model: RecoveryViewModel, visible: Boolean) {
     LaunchedEffect(file) {
         if (file != null) {
             model.launched()
-            launcher.launch(documentIntent(file))
+            openPicker(file)
         }
     }
     val close = { model.begin(null) }
@@ -108,6 +142,7 @@ internal fun RecoveryHost(model: RecoveryViewModel, visible: Boolean) {
                     Task.SEAL -> "Protect a private profile"
                     Task.OPEN -> "Review encrypted file"
                     Task.CSV -> "Plaintext export"
+                    Task.WIPE -> "Wipe financial records"
                 }, style = MaterialTheme.typography.titleLarge)
                 if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 model.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -116,10 +151,11 @@ internal fun RecoveryHost(model: RecoveryViewModel, visible: Boolean) {
                     when {
                         review != null -> ReviewRecords(review, model)
                         task == Task.CSV -> CsvOptions(model)
+                        task == Task.WIPE -> WipeForm(model)
                         task != Task.BACKUP && model.source == null -> Column {
                             Text(if (task == Task.SEAL) "Choose a local JSON object. The plaintext original stays where it is. Only supported profile fields can later be imported."
                                 else "Choose an encrypted PJ’s Ledger backup or profile. You can review it before making changes.")
-                            Button({ launcher.launch(documentIntent()) }) { Text("Choose local file") }
+                            Button({ openPicker() }) { Text("Choose local file") }
                         }
                         else -> PasswordForm(model, task == Task.OPEN)
                     }
@@ -128,6 +164,38 @@ internal fun RecoveryHost(model: RecoveryViewModel, visible: Boolean) {
             }
         }
     }
+}
+
+@Composable
+private fun WipeForm(model: RecoveryViewModel) {
+    var typed by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf(false) }
+    val count = model.wipeCount
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Text("This removes all income, payroll, leave, expenses, debts, assets, snapshots, goals, allocations and scenarios on this phone.")
+            Text("Your lock, appearance, privacy settings and exported files stay unchanged.")
+        }
+        item {
+            OutlinedButton({ model.begin(Task.BACKUP) }, enabled = !model.busy) { Text("Back up first") }
+        }
+        if (count != null && count > 0) item {
+            OutlinedTextField(typed, { typed = it }, label = { Text("Type WIPE to continue") },
+                singleLine = true, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
+            Button({ confirm = true }, enabled = typed == "WIPE" && !model.busy,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
+                Text("Review deletion")
+            }
+        } else if (count == 0) item { Text("Your ledger is already empty.") }
+    }
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        title = { Text("Delete all $count records?") },
+        text = { Text("This cannot be undone without a separate backup.") },
+        confirmButton = { TextButton({ confirm = false; model.wipe(typed) }) {
+            Text("Delete all records", color = MaterialTheme.colorScheme.error)
+        } },
+        dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } })
 }
 
 @Composable
@@ -173,9 +241,24 @@ private fun CsvOptions(model: RecoveryViewModel) {
 
 @Composable
 private fun ReviewRecords(review: Review, model: RecoveryViewModel) {
-    val accepted = remember(review) { mutableStateMapOf<String, Set<String>>() }
+    val accepted = remember(review) {
+        mutableStateMapOf<String, Set<String>>().apply {
+            review.profile?.takeIf { it.source != null }?.recommended?.forEach {
+                put(it.token, it.fields.toSet())
+            }
+        }
+    }
     var confirm by remember { mutableStateOf(false) }
     val profile = review.profile
+    var allReview by remember(review) { mutableStateOf(false) }
+    var onlyRemaining by remember(review) { mutableStateOf(false) }
+    val left = profile?.rows.orEmpty().filter { it.token !in accepted }
+    fun select(rows: List<Candidate>) {
+        rows.filter { it.current == null }.forEach { accepted[it.token] = it.fields.toSet() }
+    }
+    var due by remember { mutableStateOf("") }
+    var earned by remember { mutableStateOf("") }
+    var details by remember { mutableStateOf(false) }
     val choices = accepted.toMap()
     val summary by produceState<Result<List<String>>?>(null, review, choices) {
         value = null
@@ -196,13 +279,41 @@ private fun ReviewRecords(review: Review, model: RecoveryViewModel) {
             }
         } else if (profile != null) {
             item {
-                Text("Review each change. Amounts are cents. Dates ending in Day are epoch days. Keep newer records unless verified. Missing fields leave current values unchanged. Null means unknown.")
-                Text("${profile.rows.size} candidates · ${profile.deferred} unsupported entries kept in the encrypted file. Identical records skipped.")
+                Text("Review each change. Money is shown in NZD. Scenario overrides use cents or basis points. Keep newer records unless verified. Missing fields leave current values unchanged. Null means unknown.")
+                Text("${profile.newRows.size} new · ${profile.rows.size - profile.newRows.size} conflicts · ${profile.identical} already match")
+                if (profile.deferred > 0) Text("${profile.deferred} notes or deferred items remain in the encrypted source.")
             }
-            items(profile.rows, key = { it.token }) { row ->
+            if (profile.source != null) {
+                item {
+                    Text("New current records are preselected, including payroll and saved bills. Check older costs, goals and existing records individually.")
+                    Text("Optional dates", style = MaterialTheme.typography.titleMedium)
+                    Text("Apply dates before selecting rows. Applying them restores the recommended selection. Blank dates leave the mortgage or earned leave pending.")
+                    OutlinedTextField(due, { due = it }, label = { Text("First mortgage payment · YYYY-MM-DD") }, singleLine = true)
+                    OutlinedTextField(earned, { earned = it }, label = { Text("Leave earned · YYYY-MM-DD") }, singleLine = true)
+                    OutlinedButton({ model.dates(due, earned) }, enabled = !model.busy) { Text("Apply dates") }
+                    TextButton({ details = !details }) { Text(if (details) "Hide original notes" else "Review deferred details and assumptions") }
+                    if (details) profile.unresolved.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+            item {
+                Text("Selected ${accepted.size} of ${profile.rows.size} changes", style = MaterialTheme.typography.titleMedium)
+                if (profile.recommended.isNotEmpty()) OutlinedButton({ select(profile.recommended) }) {
+                    Text("Select current records (${profile.recommended.size})")
+                }
+                if (profile.newRows.isNotEmpty()) Button({
+                    if (profile.manual.isEmpty()) select(profile.newRows) else allReview = true
+                }) { Text("Select all new records (${profile.newRows.size})") }
+                Text("Existing records only change when you choose individual fields.")
+                TextButton({ accepted.clear() }) { Text("Clear selections") }
+                FilterChip(onlyRemaining, { onlyRemaining = !onlyRemaining }, { Text("Only unselected (${left.size})") })
+            }
+            items(if (onlyRemaining) left else profile.rows, key = { it.token }) { row ->
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
-                        Text(row.token, style = MaterialTheme.typography.titleMedium)
+                        Text(row.incoming["name"]?.jsonPrimitive?.content ?: row.incoming["employer"]?.jsonPrimitive?.content
+                            ?: row.table, style = MaterialTheme.typography.titleMedium)
+                        Text(row.token, style = MaterialTheme.typography.labelSmall)
+                        profile.warnings[row.token]?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
                         val selected = accepted[row.token].orEmpty()
                         if (row.current == null) {
                             FilterChip(row.token in accepted, {
@@ -211,8 +322,7 @@ private fun ReviewRecords(review: Review, model: RecoveryViewModel) {
                             }, { Text("Include new record") })
                         }
                         row.fields.forEach { field ->
-                            val before = row.current?.get(field)?.toString() ?: "Missing"
-                            Text("$field · $before → ${row.incoming[field]}")
+                            Text("$field · " + displayField(field, row.current?.get(field)) + " → " + displayField(field, row.incoming[field]))
                             if (row.current != null) FilterChip(field in selected, {
                                 val next = if (field in selected) selected - field else selected + field
                                 if (next.isEmpty()) accepted.remove(row.token) else accepted[row.token] = next
@@ -231,16 +341,50 @@ private fun ReviewRecords(review: Review, model: RecoveryViewModel) {
                     color = MaterialTheme.colorScheme.error)
                 else -> metrics.getOrThrow().forEach { Text(it) }
             }
+            if (profile != null) {
+                Text("${accepted.size} selected · ${left.size} excluded · ${profile.identical} already match")
+                if (left.isNotEmpty()) Text("Excluded by section · " + left.groupingBy { it.table }.eachCount()
+                    .entries.joinToString { "${it.key} ${it.value}" })
+                OutlinedButton({ model.saveProfile(choices) }, enabled = !model.busy &&
+                    metrics?.isSuccess == true && (accepted.isNotEmpty() || profile.identical > 0)) {
+                    Text("Save reviewed encrypted copy")
+                }
+                Text("A copy includes selected and matching records, with the original profile retained separately. Open the saved copy to import.")
+            }
             Button({ confirm = true }, enabled = !model.busy && metrics?.isSuccess == true &&
                 (replacement != null || accepted.isNotEmpty())) {
                 Text(if (replacement != null) "Review replacement" else "Review selected changes")
             }
         }
     }
+    if (allReview && profile != null) {
+        val checked = remember(profile) { mutableStateMapOf<String, Boolean>() }
+        AlertDialog(onDismissRequest = { allReview = false },
+            properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+            title = { Text("Review before selecting all") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                    item { Text("Confirm each flagged entry or go back to choose individually.") }
+                    items(profile.manual, key = { it.token }) { row ->
+                        val label = row.incoming["name"] ?: row.incoming["employer"] ?: row.incoming["reason"]
+                        Text(label?.jsonPrimitive?.content ?: row.token, style = MaterialTheme.typography.titleMedium)
+                        Text(profile.warnings[row.token].orEmpty())
+                        Text(row.fields.joinToString { field -> "$field · " + displayField(field, row.incoming[field]) })
+                        FilterChip(checked[row.token] == true, { checked[row.token] = checked[row.token] != true },
+                            { Text("Reviewed and include") })
+                        HorizontalDivider()
+                    }
+                }
+            },
+            confirmButton = { Button({ select(profile.newRows); allReview = false },
+                enabled = profile.manual.all { checked[it.token] == true }) { Text("Select all new") } },
+            dismissButton = { TextButton({ allReview = false }) { Text("Go back") } })
+    }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         title = { Text(if (replacement != null) "Replace all financial records?" else "Update ${accepted.size} records?") },
-        text = { Text("This changes the ledger on this phone. You cannot undo it without a separate backup.") },
+        text = { Text((if (profile != null) "${left.size} unselected records will be skipped. " else "") +
+            "This changes the ledger on this phone. You cannot undo it without a separate backup.") },
         confirmButton = { TextButton({ confirm = false; model.applyReview(accepted.toMap()) }) { Text("Confirm") } },
         dismissButton = { TextButton({ confirm = false }) { Text("Go back") } })
 }

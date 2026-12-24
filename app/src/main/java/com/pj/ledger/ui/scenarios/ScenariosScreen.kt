@@ -19,7 +19,7 @@ import java.time.LocalDate
 @Composable
 fun ScenariosScreen(summary: Boolean = false, monthlyPreview: Boolean = true) {
     if (LocalAmountsHidden.current) {
-        Text("Scenario comparisons hidden")
+        if (!summary) Text("Show amounts to compare scenarios.")
         return
     }
     val app = LocalContext.current.applicationContext as LedgerApplication
@@ -28,10 +28,14 @@ fun ScenariosScreen(summary: Boolean = false, monthlyPreview: Boolean = true) {
     val state = result ?: return
     var monthly by rememberSaveable { mutableStateOf(true) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    Text("Scenario comparison", style = MaterialTheme.typography.titleMedium)
+    if (summary && state.selected.isEmpty()) return
+    if (summary) Text("Scenario comparison", style = MaterialTheme.typography.titleMedium)
     if (!summary) {
-        Text("Saved changes start off. Selecting an alternative replaces the competing change. Selections reset when the app process ends.")
-        Button({ editing = "" }) { Text("Add scenario") }
+        AddEntryButton("Add scenario") { editing = "" }
+        if (state.rows.isEmpty()) {
+            EmptyHint("No scenarios yet", "Try a change to pay or expenses without changing your records.")
+        } else Text("Selections reset on restart. Choosing an alternative replaces the current one.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         for (row in state.rows) {
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
@@ -47,6 +51,7 @@ fun ScenariosScreen(summary: Boolean = false, monthlyPreview: Boolean = true) {
             }
         }
         editing?.let { id -> ScenarioEditor(model, state, state.rows.find { it.id == id }) { editing = null } }
+        if (state.rows.isEmpty()) return
         var date by rememberSaveable(state.date) { mutableStateOf(state.date.toString()) }
         PlanField("Compare on (YYYY-MM-DD)", date, KeyboardType.Text) { date = it }
         val parsed = runCatching { date.planDate() }.getOrNull()
@@ -59,9 +64,6 @@ fun ScenariosScreen(summary: Boolean = false, monthlyPreview: Boolean = true) {
             FilterChip(monthly, { monthly = true }, { Text("Monthly") })
             FilterChip(!monthly, { monthly = false }, { Text("Yearly") })
         }
-    } else if (state.selected.isEmpty()) {
-        Text("Enable changes in More → Scenarios to preview their impact.")
-        return
     }
     val comparison = state.comparison ?: return
     val pair = comparison.getOrElse {

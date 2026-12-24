@@ -90,7 +90,7 @@ private fun Pay(state: IncomeState, open: (IncomeEditor) -> Unit) {
         if (state.confirmed == null) Text("Incomplete · enter missing confirmed amounts.")
         if (state.current == null) {
             Text("No employment record covers the current month.")
-            Action("Add employment") { open(IncomeEditor.job()) }
+            AddEntryButton("Add employment", enabled = !LocalAmountsHidden.current) { open(IncomeEditor.job()) }
         }
         if (rules == null) Text("Payroll rules unavailable for this tax year.")
         else {
@@ -122,8 +122,8 @@ private fun Pay(state: IncomeState, open: (IncomeEditor) -> Unit) {
 @Composable
 private fun History(state: IncomeState, open: (IncomeEditor) -> Unit) {
     val jobs = state.employment.jobs
-    Action("Add employment") { open(IncomeEditor.job()) }
-    if (jobs.isEmpty()) Text("Add a role to start your pay history.")
+    AddEntryButton("Add employment", enabled = !LocalAmountsHidden.current) { open(IncomeEditor.job()) }
+    if (jobs.isEmpty()) EmptyHint("No employment history", "Add your current role first. Earlier roles can be added later.")
     else CardBlock("Employment history") {
         var gross by rememberSaveable { mutableStateOf(false) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -132,7 +132,6 @@ private fun History(state: IncomeState, open: (IncomeEditor) -> Unit) {
         }
         if (!LocalAmountsHidden.current) EmploymentChart(jobs, gross, state.month)
         else Text("Chart hidden")
-        Text("Annual rates · blank periods indicate gaps.")
     }
     for (role in jobs.asReversed()) {
         val status = when {
@@ -140,7 +139,7 @@ private fun History(state: IncomeState, open: (IncomeEditor) -> Unit) {
             role.start > state.month -> "Upcoming"
             else -> "Past"
         }
-        CardBlock(role.title + " · " + role.employer) {
+        CardBlock(if (role.title == "Role unspecified") role.employer else role.title + " · " + role.employer) {
             Text("$status · ${role.start} – ${role.end ?: "open"}")
             Metric("Annual base", role.salary)
             Metric("Regular gross", role.regularRate().yearlyCents())
@@ -152,7 +151,7 @@ private fun History(state: IncomeState, open: (IncomeEditor) -> Unit) {
 
 @Composable
 private fun Other(state: IncomeState, open: (IncomeEditor) -> Unit) {
-    Action("Add non-taxable income") { open(IncomeEditor.other()) }
+    AddEntryButton("Add non-taxable income", enabled = !LocalAmountsHidden.current) { open(IncomeEditor.other()) }
     CardBlock("Non-taxable planning assumptions") {
         Metric("Confirmed · annual", state.confirmed?.yearlyCents())
         Metric("Confirmed · monthly average", state.confirmed?.monthlyCents())
@@ -186,8 +185,8 @@ private fun Leave(state: IncomeState, open: (IncomeEditor) -> Unit) {
         state.rules?.let { rules ->
             Action("Payroll assumptions") { open(IncomeEditor.payroll(settings, rules)) }
         }
-        Action("Record leave") { open(IncomeEditor.grant()) }
-        Action("Add projection") { open(IncomeEditor.cadence()) }
+        AddEntryButton("Record leave", enabled = !LocalAmountsHidden.current) { open(IncomeEditor.grant()) }
+        AddEntryButton("Add projection", enabled = !LocalAmountsHidden.current) { open(IncomeEditor.cadence()) }
     }
     for (grant in grants) {
         val eligible = LocalDate.parse(grant.earned).plusMonths(settings.eligibilityMonths.toLong())

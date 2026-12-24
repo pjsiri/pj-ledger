@@ -1,10 +1,15 @@
 package com.pj.ledger.ui.expenses
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.pj.ledger.ui.components.AddEntryButton
+import com.pj.ledger.ui.components.EmptyHint
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -16,6 +21,7 @@ import com.pj.ledger.LedgerApplication
 import com.pj.ledger.data.local.entity.Expense
 import com.pj.ledger.domain.calculator.*
 import com.pj.ledger.ui.components.Amount
+import com.pj.ledger.ui.components.formatNzd
 import com.pj.ledger.ui.components.LocalAmountsHidden
 import com.pj.ledger.ui.theme.Wine
 import java.time.LocalDate
@@ -54,12 +60,12 @@ internal fun ExpenseContent(model: ExpenseViewModel) {
         }
     }
     if (hidden) Text("Use the eye button to show the chart and edit expenses.")
-    Button({ model.edit(ExpenseDraft()) }, enabled = !hidden && !model.busy) { Text("Add expense") }
+    AddEntryButton("Add expense", enabled = !hidden && !model.busy) { model.edit(ExpenseDraft()) }
     if (model.draft == null) model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     if (state.records.isEmpty()) {
-        Text("Add a recurring bill to see its monthly and yearly cost.")
+        EmptyHint("No recurring expenses", "Add a bill to see monthly and yearly costs by category.")
     } else {
-        if (plan.byCategory.isNotEmpty() && !hidden) Breakdown(plan, monthly)
+        if (plan.byCategory.isNotEmpty() && !hidden) Breakdown(plan, monthly, missingExpenseAction(model))
         Text("Recurring expenses", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         state.records.forEach { record ->
             key(record.id) { ExpenseCard(record, state.today, model) }
@@ -70,6 +76,42 @@ internal fun ExpenseContent(model: ExpenseViewModel) {
     }
 }
 
+@Composable
+internal fun missingExpenseAction(model: ExpenseViewModel, openDebt: () -> Unit = {}): (List<Expense>) -> Unit {
+    var choices by remember { mutableStateOf(emptyList<Expense>()) }
+    fun edit(row: Expense) {
+        choices = emptyList()
+        if (row.id.startsWith("debt:")) openDebt() else model.edit(ExpenseDraft(row))
+    }
+    if (choices.isNotEmpty()) AlertDialog(
+        onDismissRequest = { choices = emptyList() },
+        title = { Text(if (choices.all { it.cents == null }) "Choose missing expense" else "Choose expense") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                choices.forEach { row ->
+                    TextButton({ edit(row) }) { Text(row.name + " · " + row.frequency.name.lowercase() + if (row.cents == null) " · missing" else " · " + formatNzd(row.cents)) }
+                }
+            }
+        },
+        confirmButton = { TextButton({ choices = emptyList() }) { Text("Cancel") } }
+    )
+    return { rows ->
+        if (rows.size == 1) edit(rows.single()) else choices = rows
+    }
+}
+
+@Composable
+internal fun dashboardExpenseAction(openDebt: () -> Unit): (List<Expense>) -> Unit {
+    val app = LocalContext.current.applicationContext as LedgerApplication
+    val model = viewModel<ExpenseViewModel> { ExpenseViewModel(app.expenseRepository) }
+    val result by model.state.collectAsStateWithLifecycle()
+    val state = result?.getOrNull()
+    if (state != null) model.draft?.let { draft ->
+        key(draft) { ExpenseEditor(draft, state.categories, model) }
+    }
+    return missingExpenseAction(model, openDebt)
+}
+
 private fun AnnualRate.displayCents(monthly: Boolean): Long? = try {
     if (monthly) monthlyCents() else yearlyCents()
 } catch (_: ArithmeticException) {
@@ -77,7 +119,7 @@ private fun AnnualRate.displayCents(monthly: Boolean): Long? = try {
 }
 
 @Composable
-private fun Breakdown(plan: ExpensePlan, monthly: Boolean) {
+private fun Breakdown(plan: ExpensePlan, monthly: Boolean, fix: (List<Expense>) -> Unit) {
     val total = plan.total.known.displayCents(monthly)
     val colors = MaterialTheme.colorScheme
     val accents = listOf(colors.primary, colors.secondary, colors.tertiary)
@@ -87,10 +129,13 @@ private fun Breakdown(plan: ExpensePlan, monthly: Boolean) {
         plan.byCategory.entries.sortedByDescending { it.value.known.displayCents(monthly) }
             .forEachIndexed { index, (category, group) ->
                 val amount = group.known.displayCents(monthly)
-                Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Column(Modifier.fillMaxWidth().then(if (group.missing > 0) Modifier.clickable(
+                    onClickLabel = "Enter missing amount for $category"
+                ) { fix(plan.missingRows.filter { it.category == category }) } else Modifier)
+                    .semantics(mergeDescendants = true) {}) {
                     Text(category)
                     Amount(amount, MaterialTheme.typography.titleMedium)
-                    if (group.missing > 0) Text("Incomplete · ${group.missing} missing")
+                    if (group.missing > 0) Text("${group.missing} missing · Enter amount ›", color = colors.primary)
                     if (total != null && total > 0 && amount != null) {
                         Spacer(Modifier.height(6.dp))
                         LinearProgressIndicator(

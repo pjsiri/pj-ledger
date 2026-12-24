@@ -14,6 +14,33 @@ class GoalsTest {
     private fun progress(g: Goal, a: Asset = asset) =
         GoalProgress(g, NetWorth(listOf(a), emptyList(), null), date)
 
+    @Test fun calendarDatesAreAnchoredAndNeverDoubleCountTodaysReceipt() {
+        val dated = goal.copy(firstDepositDay = date.toEpochDay())
+        val feb = LocalDate.of(2026, 2, 28)
+        val march = LocalDate.of(2026, 3, 31)
+        assertEquals(date, dated.nextDeposit(null))
+        assertEquals(feb, dated.nextDeposit(date.toEpochDay()))
+        assertEquals(march, dated.nextDeposit(feb.toEpochDay()))
+        assertEquals(feb, progress(dated).completion)
+        val confirmed = GoalProgress(dated.copy(saved = 60), NetWorth(emptyList(), emptyList(), null), date, date.toEpochDay())
+        assertEquals(60L, confirmed.projectedThrough(date))
+        assertEquals(110L, confirmed.projectedThrough(feb))
+        assertEquals(feb, confirmed.completion)
+        assertNull(goal.nextDeposit(null))
+        assertNull(dated.copy(contribution = 0).nextDeposit(null))
+        assertEquals(date.plusWeeks(4), dated.copy(frequency = Frequency.FORTNIGHTLY, interval = 2).nextDeposit(date.toEpochDay()))
+    }
+
+    @Test fun scheduledBillsRespectTheWindowAndMissingValues() {
+        val bill = Expense("b", "Example", "Other", null, Frequency.WEEKLY,
+            startDay = date.minusWeeks(5).toEpochDay(), endDay = date.plusWeeks(1).toEpochDay())
+        val due = upcomingBills(listOf(bill, bill.copy(id="p", paused=true),
+            bill.copy(id="u", startDay=null), bill.copy(id="old", endDay=date.minusDays(1).toEpochDay())), emptyList(), date)
+        assertEquals(listOf(date, date.plusWeeks(1)), due.map { it.due })
+        assertNull(due.first().expense.cents)
+        assertEquals(5, upcomingBills(listOf(bill.copy(endDay=null)), emptyList(), date).size)
+    }
+
     @Test fun estimatesFinalPartialContributionWithAnchoredDates() {
         assertEquals(LocalDate.of(2026, 3, 31), progress(goal).completion)
         assertEquals(date.plusWeeks(12), progress(goal.copy(frequency = Frequency.WEEKLY, interval = 6)).completion)

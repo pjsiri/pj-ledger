@@ -32,9 +32,12 @@ class NetWorth(val assets: List<Asset>, val debts: List<Debt>, val student: Long
         }
         if (student != null) put("Student loan", student)
     }
-    val totalAssets = if (missing > 0) null else assetGroups.values.filterNotNull().fold(0L, Math::addExact)
+    val knownAssets = currentAssets.mapNotNull { it.cents }.fold(0L, Math::addExact)
+    val totalAssets = knownAssets.takeIf { missing == 0 }
     val totalLiabilities = liabilityGroups.values.fold(0L, Math::addExact)
-    val net = if (hasRecords) totalAssets?.let { Math.subtractExact(it, totalLiabilities) } else null
+    // Display only. Unknown balances never enter snapshots or change comparisons.
+    val knownNet = if (hasRecords) Math.subtractExact(knownAssets, totalLiabilities) else null
+    val net = knownNet.takeIf { missing == 0 }
     private val properties = currentAssets.filter { it.kind == AssetKind.PROPERTY }
     val propertyEquity = if (properties.isEmpty() || properties.any { it.cents == null }) null
         else properties.fold(0L) { sum, property -> Math.addExact(sum, requireNotNull(equity(property))) }

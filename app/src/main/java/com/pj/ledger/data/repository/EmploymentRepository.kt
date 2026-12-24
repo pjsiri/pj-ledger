@@ -5,6 +5,7 @@ import com.pj.ledger.data.local.entity.*
 import com.pj.ledger.domain.calculator.aucklandToday
 import java.time.LocalDate
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 data class EmploymentRecords(
     val jobs: List<Employment>,
@@ -14,7 +15,7 @@ data class EmploymentRecords(
 )
 
 class EmploymentRepository(private val dao: EmploymentDao) {
-    val records = combine(dao.history(), dao.settings(), dao.grants(), dao.cadences(), ::EmploymentRecords)
+    val records = combine(dao.history().map { rows -> rows.map { it.withRoleFields() } }, dao.settings(), dao.grants(), dao.cadences(), ::EmploymentRecords)
 
     suspend fun save(job: Employment, previousId: String?) = dao.save(job, previousId)
     suspend fun save(settings: PayrollSettings) = dao.save(settings)

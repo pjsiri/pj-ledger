@@ -38,6 +38,11 @@ class NetWorthTest {
         val month = YearMonth.of(2027, 1)
         val unknown = NetWorth(listOf(cash.copy(cents = null)), emptyList(), 1000)
         assertNull(unknown.net)
+        assertEquals(-1000L, unknown.knownNet)
+        val mixed = NetWorth(listOf(cash, cash.copy(id = "other", cents = null)), emptyList(), 15000L)
+        assertEquals(10000L, mixed.knownAssets)
+        assertEquals(-5000L, mixed.knownNet)
+        assertNull(mixed.net)
         assertThrows(IllegalArgumentException::class.java) { unknown.snapshot(month) }
         val zero = NetWorth(listOf(cash.copy(cents = 0)), emptyList(), 1000)
         assertEquals(-1000L, zero.snapshot(month).net())

@@ -26,6 +26,37 @@ class ExpenseFlowTest {
         compose.waitUntil(10000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun tappingIncompleteCategoryEditsExistingRecord() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LedgerDatabase::class.java).build()
+        val repo = ExpenseRepository(db.expenseDao())
+        val model = ExpenseViewModel(repo)
+        try {
+            kotlinx.coroutines.runBlocking {
+                repo.save(com.pj.ledger.data.local.entity.Expense("bill", "Demo lunch", "Food & Dining",
+                    null, com.pj.ledger.domain.model.Frequency.MONTHLY))
+            }
+            compose.setContent {
+                PJsLedgerTheme(false) {
+                    CompositionLocalProvider(LocalAmountsHidden provides false) {
+                        Column(Modifier.verticalScroll(rememberScrollState())) { ExpenseContent(model) }
+                    }
+                }
+            }
+            waitFor("Food & Dining")
+            compose.onNode(hasText("Food & Dining") and hasClickAction()).performScrollTo().performClick()
+            compose.runOnIdle { org.junit.Assert.assertEquals("bill", model.draft?.original?.id) }
+            compose.onNodeWithText("Amount per payment (NZD)").performTextInput("10.50")
+            compose.onNodeWithText("Save").performSemanticsAction(SemanticsActions.OnClick)
+            waitFor("Active expenses")
+            val updated = model.state.value?.getOrNull()?.records?.single()
+            org.junit.Assert.assertEquals("bill", updated?.id)
+            org.junit.Assert.assertEquals(1050L, updated?.cents)
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun savePauseResumeMaskEditAndDelete() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LedgerDatabase::class.java).build()
@@ -70,7 +101,7 @@ class ExpenseFlowTest {
             compose.onNodeWithText("Edit").performScrollTo().performClick()
             compose.onNodeWithText("Delete expense").performScrollTo().performClick()
             compose.onNodeWithText("Delete").performClick()
-            waitFor("Add a recurring bill to see its monthly and yearly cost.")
+            waitFor("No recurring expenses")
         } finally {
             db.close()
         }

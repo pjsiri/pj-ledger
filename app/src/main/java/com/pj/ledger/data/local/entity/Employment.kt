@@ -6,6 +6,16 @@ import com.pj.ledger.domain.model.Frequency
 import java.time.LocalDate
 import java.time.YearMonth
 
+private val roleSeparator = Regex("""\s+[-–—]\s+""")
+
+/** Legacy personal profiles combined both fields. Preserve explicit edits and company hyphens. */
+internal fun Employment.withRoleFields(): Employment {
+    if (!title.equals("Role unspecified", ignoreCase = true)) return this
+    val parts = employer.trim().split(roleSeparator, limit = 2)
+    if (parts.size != 2 || parts.any { it.isBlank() }) return this
+    return copy(employer = parts.first().trim(), title = parts.last().trim())
+}
+
 @Entity(tableName = "employment")
 @kotlinx.serialization.Serializable
 data class Employment(
@@ -20,7 +30,8 @@ data class Employment(
     val allowance: Long = 0,
     val frequency: Frequency = Frequency.WEEKLY,
     val interval: Int = 1,
-    val extras: Long = 0
+    val extras: Long = 0,
+    @androidx.room.ColumnInfo(defaultValue = "0") val estimated: Boolean = false
 ) {
     init {
         require(employer.isNotBlank() && title.isNotBlank())

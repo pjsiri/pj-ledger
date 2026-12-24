@@ -21,7 +21,39 @@ internal data class Candidate(val table: String, val key: String, val current: J
     val token = "$table/$key"
 }
 
-internal class Profile(val rows: List<Candidate>, val deferred: Int) {
+internal class Profile(
+    val rows: List<Candidate>,
+    val deferred: Int,
+    val warnings: Map<String, String> = emptyMap(),
+    val unresolved: List<String> = emptyList(),
+    val source: JsonObject? = null,
+    val needsReview: Set<String> = emptySet(),
+    val identical: Int = 0,
+    private val matched: Map<String, JsonObject> = emptyMap(),
+    private val preserved: JsonObject? = null
+) {
+    val newRows = rows.filter { it.current == null }
+    val recommended = newRows.filterNot { it.token in needsReview }
+    val manual = newRows.filter { it.token in needsReview }
+
+    /** Re-export only reviewed and unchanged profile records. Retain unmapped source separately. */
+    fun reviewedBytes(base: Archive, accepted: Map<String, Set<String>>): ByteArray {
+        val merged = merge(base, accepted).document()
+        val selected = accepted.keys + matched.keys
+        val doc = buildJsonObject {
+            put("profileVersion", 1)
+            put("reviewedVersion", 1)
+            (source ?: preserved)?.let { put("originalProfile", it) }
+            primaryKeys.forEach { (table, key) ->
+                val entries = merged.getValue(table).jsonArray.filter {
+                    "$table/" + it.jsonObject.getValue(key).jsonPrimitive.content in selected
+                }
+                if (entries.isNotEmpty()) put(table, JsonArray(entries))
+            }
+        }
+        return doc.toString().encodeToByteArray()
+    }
+
     fun merge(base: Archive, accepted: Map<String, Set<String>>): Archive {
         val document = base.document().toMutableMap()
         for ((table, key) in primaryKeys) {
@@ -41,16 +73,46 @@ internal class Profile(val rows: List<Candidate>, val deferred: Int) {
 
     companion object {
         fun read(bytes: ByteArray, base: Archive): Profile {
-            val doc = archiveJson.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true)).jsonObject
+            val source = archiveJson.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true)).jsonObject
+            return fromDocument(source, base, ProfileDates())
+        }
+
+        /** Desktop tool uses the exact same mapper and validators as the on-device preview. */
+        fun normalize(bytes: ByteArray): ByteArray {
+            val original = archiveJson.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true)).jsonObject
+            val records = PersonalProfile(original, ProfileDates()).map()
+            val normalized = buildJsonObject {
+                put("normalizedVersion", 1)
+                put("records", records)
+                put("originalProfile", original)
+            }
+            val empty = Archive.empty()
+            val preview = fromDocument(normalized, empty, ProfileDates())
+            val baseline = preview.merge(empty, preview.recommended.associate { it.token to it.fields.toSet() })
+            require(baseline.jobs.any { it.end == null } && baseline.payroll.size == 1)
+            preview.merge(empty, preview.newRows.associate { it.token to it.fields.toSet() })
+            return normalized.toString().encodeToByteArray()
+        }
+
+        fun fromDocument(inputDoc: JsonObject, base: Archive, dates: ProfileDates): Profile {
+            val normalized = inputDoc["normalizedVersion"] == JsonPrimitive(1)
+            val source = if (normalized) inputDoc.getValue("originalProfile").jsonObject else inputDoc
+            val personal = if ("schemaVersion" in source) PersonalProfile(source, dates) else null
+            val mapped = personal?.map()
+            val doc = if (normalized && dates == ProfileDates()) {
+                inputDoc.getValue("records").jsonObject.also { require(it == mapped) }
+            } else mapped ?: source
             require(doc["profileVersion"] == JsonPrimitive(1))
             val originals = base.document()
             val result = mutableListOf<Candidate>()
             val seen = mutableSetOf<String>()
+            val matched = mutableMapOf<String, JsonObject>()
+            val reviewed = doc["reviewedVersion"] == JsonPrimitive(1)
             var deferred = 0
             for ((table, values) in doc) {
-                if (table == "profileVersion") continue
+                if (table == "profileVersion" || (reviewed && table in setOf("reviewedVersion", "originalProfile"))) continue
                 val key = primaryKeys[table]
-                if (key == null || table in setOf("history", "scenarios") || values !is JsonArray) {
+                if (key == null || table == "deposits" || table == "history" || (table == "scenarios" && personal == null && !reviewed) || values !is JsonArray) {
                     deferred++
                     continue
                 }
@@ -66,6 +128,7 @@ internal class Profile(val rows: List<Candidate>, val deferred: Int) {
                     }
                     require(seen.add("$table/$id"))
                     val input = row.toMutableMap()
+                    if (table == "goals") input.remove("firstDepositDay")
                     for (field in money[table].orEmpty()) {
                         val decimal = input.remove(field + "Nzd") ?: continue
                         require(field !in input)
@@ -75,11 +138,22 @@ internal class Profile(val rows: List<Candidate>, val deferred: Int) {
                             JsonPrimitive(text.toBigDecimal().toNzdCents())
                         }
                     }
-                    val item = Candidate(table, id, existing[id]?.jsonObject, JsonObject(input))
-                    if (item.current == null || item.fields.isNotEmpty()) result.add(item)
+                    val current = existing[id]?.jsonObject
+                    if (personal != null && current != null) {
+                        // The reconstructed profile has no authority to clear known values or links.
+                        input.entries.removeAll { it.value is JsonNull }
+                        if (table == "jobs") input.remove("title")
+                        if (table == "leave") listOf("taken", "paidDays", "paidDate", "paidCents").forEach(input::remove)
+                    }
+                    val item = Candidate(table, id, current, JsonObject(input))
+                    if (current == null || item.fields.isNotEmpty()) result.add(item)
+                    else matched[item.token] = current
                 }
             }
-            return Profile(result, deferred)
+            val notes = personal?.deferred.orEmpty()
+            return Profile(result, deferred + notes.size, personal?.warnings.orEmpty(), notes,
+                source.takeIf { personal != null }, personal?.needsReview.orEmpty(),
+                matched.size, matched, if (reviewed) doc["originalProfile"]?.jsonObject else null)
         }
     }
 }

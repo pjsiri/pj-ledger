@@ -18,7 +18,21 @@ class PayrollTest {
         assertNull(PayrollRules.on(rules.start.minusDays(1)))
         assertSame(rules, PayrollRules.on(rules.start))
         assertSame(rules, PayrollRules.on(rules.end))
-        assertNull(PayrollRules.on(rules.end.plusDays(1)))
+        val next = PayrollRules.year2028
+        assertSame(next, PayrollRules.on(rules.end.plusDays(1)))
+        assertSame(next, PayrollRules.on(next.end))
+        assertNull(PayrollRules.on(next.end.plusDays(1)))
+    }
+
+    @Test fun newLevyAndStudentThreshold() {
+        val next = PayrollRules.year2028
+        fun calc(amount: Long) = next.estimate(job.copy(salary = amount),
+            PayrollSettings(loanBalance = 9000000), emptyList(), next.start)
+        assertEquals(183L, calc(10000).levy)
+        assertEquals(293247L, calc(16024400).levy)
+        assertEquals(293247L, calc(20000000).levy)
+        assertEquals(0L, calc(2412800).compulsory)
+        assertEquals(12L, calc(2412900).compulsory)
     }
 
     @Test fun bracketsAndMarginalRates() {

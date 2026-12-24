@@ -1,6 +1,14 @@
 package com.pj.ledger.ui.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +38,7 @@ private enum class Page(val label: String, val icon: Glyph) {
     Worth("Net Worth", Glyph.Bars),
     More("More", Glyph.More),
     Goals("Goals", Glyph.Flag),
+    Investments("Investments", Glyph.Bars),
     Debt("Debt", Glyph.Card),
     Scenarios("Scenarios", Glyph.Paths),
     Settings("Settings", Glyph.Settings)
@@ -40,9 +49,8 @@ private val shortLabels = mapOf(
     Page.Overview to "Home", Page.Expenses to "Costs", Page.Worth to "Worth"
 )
 
-private val extras = listOf(Page.Goals, Page.Debt, Page.Scenarios, Page.Settings)
+private val extras = listOf(Page.Goals, Page.Investments, Page.Debt, Page.Scenarios, Page.Settings)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LedgerApp(
     settings: DisplaySettings,
@@ -61,27 +69,10 @@ fun LedgerApp(
         }
     }
 
-    CompositionLocalProvider(LocalAmountsHidden provides settings.hidden) {
+    val selections = remember { ChartSelections() }
+    CompositionLocalProvider(LocalAmountsHidden provides settings.hidden, LocalChartSelections provides selections) {
         Scaffold(
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-                    title = { Text("PJ’s Ledger", style = MaterialTheme.typography.titleMedium) },
-                    navigationIcon = {
-                        if (page in extras) {
-                            IconButton(onClick = { nav.popBackStack() },
-                                modifier = Modifier.semantics { contentDescription = "Back to More" }) {
-                                GlyphIcon(Glyph.Back)
-                            }
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = toggleVisibility, modifier = Modifier.semantics {
-                            contentDescription = if (settings.hidden) "Show amounts" else "Hide amounts"
-                        }) { GlyphIcon(if (settings.hidden) Glyph.Mask else Glyph.Eye) }
-                    }
-                )
-            },
+            modifier = Modifier.dismissChartsOnTap(selections),
             bottomBar = {
                 NavigationBar {
                     tabs.forEach { tab ->
@@ -95,35 +86,43 @@ fun LedgerApp(
                 }
             }
         ) { padding ->
-            NavHost(nav, startDestination = Page.Overview.name, modifier = Modifier
+            NavHost(nav, startDestination = Page.Overview.name,
+                enterTransition = { fadeIn(tween(160)) },
+                exitTransition = { fadeOut(tween(100)) },
+                modifier = Modifier
                 .fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
                 Page.entries.forEach { screen ->
                     composable(screen.name) {
-                        Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Text(screen.label, Modifier.semantics { heading() },
-                                style = MaterialTheme.typography.headlineMedium)
-                            if (storageError) Text("Display preferences unavailable. Check device storage.",
-                                color = MaterialTheme.colorScheme.error)
-                            when (screen) {
-                                Page.Overview -> Overview(::openTab)
-                                Page.Income -> com.pj.ledger.ui.income.IncomeScreen()
-                                Page.Expenses -> com.pj.ledger.ui.expenses.ExpensesScreen()
-                                Page.Worth -> com.pj.ledger.ui.networth.NetWorthScreen {
-                                    openTab(Page.More)
-                                    nav.navigate(Page.Debt.name)
+                        val scroll = rememberScrollState()
+                        Column(Modifier.fillMaxSize()) {
+                            PageHeader(screen, scroll, settings.hidden, toggleVisibility) { nav.popBackStack() }
+                            PageContent(scroll) {
+                                if (storageError) Text("Display preferences unavailable. Check device storage.",
+                                    color = MaterialTheme.colorScheme.error)
+                                when (screen) {
+                                    Page.Overview -> com.pj.ledger.ui.overview.OverviewScreen(
+                                        openInvestments = { nav.navigate(Page.Investments.name) },
+                                        openWorth = { openTab(Page.Worth) },
+                                        openIncome = { openTab(Page.Income) },
+                                        openGoals = { openTab(Page.More); nav.navigate(Page.Goals.name) },
+                                        openDebt = { openTab(Page.More); nav.navigate(Page.Debt.name) }
+                                    )
+                                    Page.Income -> com.pj.ledger.ui.income.IncomeScreen()
+                                    Page.Expenses -> com.pj.ledger.ui.expenses.ExpensesScreen()
+                                    Page.Worth -> com.pj.ledger.ui.networth.NetWorthScreen {
+                                        openTab(Page.More)
+                                        nav.navigate(Page.Debt.name)
+                                    }
+                                    Page.Goals -> com.pj.ledger.ui.goals.GoalsScreen(openInvestments = { nav.navigate(Page.Investments.name) })
+                                    Page.Investments -> com.pj.ledger.ui.networth.InvestmentScreen()
+                                    Page.Debt -> com.pj.ledger.ui.debt.DebtScreen { openTab(Page.Income) }
+                                    Page.More -> Menu(extras) { nav.navigate(it.name) { launchSingleTop = true } }
+                                    Page.Settings -> {
+                                        Appearance(settings.theme, setTheme)
+                                        security()
+                                    }
+                                    Page.Scenarios -> com.pj.ledger.ui.scenarios.ScenariosScreen()
                                 }
-                                Page.Goals -> com.pj.ledger.ui.goals.GoalsScreen()
-                                Page.Debt -> com.pj.ledger.ui.debt.DebtScreen { openTab(Page.Income) }
-                                Page.More -> Menu(extras) { nav.navigate(it.name) { launchSingleTop = true } }
-                                Page.Settings -> {
-                                    Appearance(settings.theme, setTheme)
-                                    security()
-                                }
-                                Page.Scenarios -> com.pj.ledger.ui.scenarios.ScenariosScreen()
                             }
                         }
                     }
@@ -131,6 +130,63 @@ fun LedgerApp(
             }
         }
     }
+}
+
+private const val COLLAPSE_DP = 20
+
+@Composable
+private fun collapseFraction(scroll: ScrollState): Float {
+    val limit = with(LocalDensity.current) { COLLAPSE_DP.dp.toPx() }
+    val progress by remember(scroll, limit) {
+        derivedStateOf { (scroll.value / limit).coerceIn(0f, 1f) }
+    }
+    return progress
+}
+
+@Composable
+private fun PageHeader(
+    page: Page, scroll: ScrollState, hidden: Boolean,
+    toggleVisibility: () -> Unit, back: () -> Unit
+) {
+    val fraction = collapseFraction(scroll)
+    val home = page == Page.Overview
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth()
+        .background(androidx.compose.ui.graphics.lerp(colors.background, colors.surface, fraction))
+        .heightIn(min = (76 - COLLAPSE_DP * fraction).dp)
+        .padding(start = if (page in extras) 4.dp else 20.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (page in extras) {
+            IconButton(onClick = back, modifier = Modifier.semantics {
+                contentDescription = if (page == Page.Investments) "Back" else "Back to More"
+            }) { GlyphIcon(Glyph.Back) }
+        }
+        if (home) {
+            LedgerMark((38 - 8 * fraction).dp)
+            Spacer(Modifier.width(10.dp))
+        }
+        val size = if (home) 24f else 28f
+        Text(when (page) {
+            Page.Overview -> "PJ’s Ledger"
+            Page.Goals -> "Savings goals"
+            else -> page.label
+        }, Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.headlineSmall,
+            fontSize = (size - (size - 20) * fraction).sp,
+            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        IconButton(onClick = toggleVisibility, modifier = Modifier.semantics {
+            contentDescription = if (hidden) "Show amounts" else "Hide amounts"
+        }) { GlyphIcon(if (hidden) Glyph.Mask else Glyph.Eye) }
+    }
+}
+
+@Composable
+private fun PageContent(scroll: ScrollState, content: @Composable ColumnScope.() -> Unit) {
+    // Keep the scroll range stable as the header gives space back to the page.
+    val collapse = COLLAPSE_DP.dp * collapseFraction(scroll)
+    Column(Modifier.fillMaxSize().verticalScroll(scroll)
+        .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp + collapse),
+        verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
 }
 
 @Composable
@@ -155,12 +211,6 @@ private fun Panel(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-@Composable
-private fun Overview(open: (Page) -> Unit) {
-    com.pj.ledger.ui.overview.OverviewScreen()
-    Text("Your accounts", style = MaterialTheme.typography.titleMedium)
-    Menu(listOf(Page.Income, Page.Expenses, Page.Worth), open)
-}
 
 @Composable
 private fun Menu(items: List<Page>, open: (Page) -> Unit) {

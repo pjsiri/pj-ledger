@@ -13,7 +13,7 @@ import com.pj.ledger.data.local.LedgerDatabase
 import com.pj.ledger.data.local.entity.*
 import com.pj.ledger.data.repository.*
 import com.pj.ledger.domain.model.*
-import com.pj.ledger.ui.components.LocalAmountsHidden
+import com.pj.ledger.ui.components.*
 import com.pj.ledger.ui.overview.Dashboard
 import com.pj.ledger.ui.theme.PJsLedgerTheme
 import java.time.LocalDate
@@ -37,17 +37,19 @@ class OverviewFlowTest {
             runBlocking {
                 jobs.save(Employment("a", "Example", "Role", "2025-01", null, 0), null)
                 jobs.save(PayrollSettings())
+                repo.save(Goal("g", "Demo goal", 10000L, 200L, 0L, Frequency.MONTHLY))
                 income.save(RecurringIncome("n", "Example", 10000, Frequency.MONTHLY, IncomeStatus.CONFIRMED))
                 bills.save(Expense("b", "Example", "Water", 4000, Frequency.MONTHLY))
             }
             compose.setContent {
                 val state by repo.inputs.collectAsState(null)
                 PJsLedgerTheme(false) {
-                    CompositionLocalProvider(LocalAmountsHidden provides hidden.value) {
-                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                    val charts = remember { ChartSelections() }
+                    CompositionLocalProvider(LocalAmountsHidden provides hidden.value, LocalChartSelections provides charts) {
+                        Column(Modifier.dismissChartsOnTap(charts).verticalScroll(rememberScrollState())) {
                             state?.let {
-                                Dashboard(it.outlook(date)) { investments, cash ->
-                                    repo.save(AllocationPlan(investments.toLong() * 100, cash.toLong() * 100))
+                                Dashboard(it.outlook(date)) { investments, cash, changes ->
+                                    repo.saveContributions(AllocationPlan(investments.toLong() * 100, cash.toLong() * 100), changes)
                                 }
                             }
                         }
@@ -58,14 +60,30 @@ class OverviewFlowTest {
                 compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
             }
             waitFor("Savings rate  60.0%")
+            compose.onNode(hasText("Known costs · monthly") and hasContentDescription("$40.00 NZD")).assertExists()
             compose.onNode(hasText("Yearly") and hasClickAction()).performClick()
-            compose.onNodeWithContentDescription("$720.00 NZD").assertExists()
+            compose.onNode(hasText("Known costs · yearly") and hasContentDescription("$480.00 NZD")).assertExists()
+            for (label in listOf("Net savings", "Unallocated cash")) {
+                compose.onNode(hasText(label) and hasContentDescription("$720.00 NZD")).assertExists()
+            }
+            compose.onNodeWithContentDescription("Spending breakdown.", substring = true)
+                .performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.9f, center.y)) }
+            compose.onNodeWithText("Edit Water ›").assertExists()
+            compose.onNodeWithText("Spending by category").performScrollTo().performTouchInput { click() }
+            compose.onNodeWithText("Edit Water ›").assertDoesNotExist()
+            val ring = compose.onNodeWithContentDescription("Spending breakdown.", substring = true)
+            ring.performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.9f, center.y)) }
+            compose.onNodeWithText("Edit Water ›").assertExists()
+            ring.performTouchInput { click(center) }
+            compose.onNodeWithText("Edit Water ›").assertDoesNotExist()
             compose.onNodeWithText("Set contributions").performScrollTo().performClick()
             compose.onNodeWithText("Investments").performTextInput("10")
             compose.onNodeWithText("Cash savings").performTextInput("5")
+            compose.onNodeWithText("Demo goal", substring = true).performScrollTo().performClick()
+            compose.onNodeWithText("Cash (NZD)").performScrollTo().performTextReplacement("8")
             compose.onNodeWithText("Save").performClick()
             waitFor("Edit contributions")
-            compose.onNodeWithContentDescription("$540.00 NZD").assertExists()
+            compose.onNode(hasText("Unallocated cash") and hasContentDescription("$504.00 NZD")).assertExists()
             runBlocking { bills.setPaused("b", true) }
             waitFor("Savings rate  100.0%")
             compose.runOnIdle { hidden.value = true }

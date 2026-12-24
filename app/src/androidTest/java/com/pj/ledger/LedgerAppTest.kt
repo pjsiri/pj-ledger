@@ -14,6 +14,20 @@ import org.junit.Test
 class LedgerAppTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun lockedScreenOffersRetryWithoutFinancialDetails() {
+        var requests = 0
+        compose.setContent {
+            PJsLedgerTheme(true) {
+                LockedLedger("Please try again.") { requests++ }
+            }
+        }
+        compose.onNodeWithText("Ledger locked").assertExists()
+        compose.onNodeWithText("Please try again.").assertExists()
+        compose.onAllNodes(hasContentDescription("NZD", substring = true)).assertCountEquals(0)
+        compose.onNodeWithText("Unlock").performScrollTo().performClick()
+        compose.runOnIdle { org.junit.Assert.assertEquals(1, requests) }
+    }
+
     @Test fun planningScreensRespectPrivacy() {
         compose.setContent {
             var settings by remember { mutableStateOf(DisplaySettings(ThemeMode.Light, false)) }
@@ -33,6 +47,24 @@ class LedgerAppTest {
             compose.onNodeWithContentDescription("Show amounts").performClick()
             compose.onNodeWithContentDescription("Back to More").performClick()
         }
+    }
+
+    @Test fun investmentsRespectPrivacy() {
+        compose.setContent {
+            var settings by remember { mutableStateOf(DisplaySettings(ThemeMode.Light, false)) }
+            PJsLedgerTheme(false) {
+                LedgerApp(settings, false, { settings = settings.copy(hidden = !settings.hidden) }, {})
+            }
+        }
+        compose.onNodeWithText("More").performClick()
+        compose.onNodeWithText("Investments").performScrollTo().performClick()
+        compose.waitUntil(10000) {
+            compose.onAllNodesWithText("Portfolio including KiwiSaver").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("Hide amounts").performClick()
+        compose.onNodeWithText("Show amounts to view investments.").assertExists()
+        compose.onNodeWithText("Portfolio including KiwiSaver").assertDoesNotExist()
+        compose.onNodeWithText("Add investment").assertDoesNotExist()
     }
 
     @Test fun navigationAndVisibility() {
@@ -88,10 +120,13 @@ class LedgerAppTest {
                 LedgerApp(settings, false, { settings = settings.copy(hidden = !settings.hidden) }, {})
             }
         }
+        compose.onNodeWithText("PJ’s Ledger").assertIsDisplayed()
         compose.onNode(isSelectable() and hasText("Income")).performClick()
         compose.waitUntil(10000) {
             compose.onAllNodesWithText("Employment").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("PJ’s Ledger").assertDoesNotExist()
+        compose.onNode(hasText("Income") and hasNoClickAction()).assertIsDisplayed()
         compose.onNodeWithText("Employment").performClick()
         compose.onNodeWithContentDescription("Hide amounts").performClick()
         compose.onNodeWithText("Add employment").assertIsNotEnabled()

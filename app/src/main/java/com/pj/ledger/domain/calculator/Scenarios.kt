@@ -114,7 +114,7 @@ class ScenarioInputs(val plan: OverviewInputs, val manual: List<Expense>, val wo
             if (value == null) row else row.copy(cents = value)
         }
         val allocation = one(Change.INVEST)?.let {
-            requireNotNull(plan.allocations) { "Set contributions in Overview first." }.copy(investments = requireNotNull(it.value))
+            (plan.allocations ?: AllocationPlan(0, 0)).copy(investments = requireNotNull(it.value))
         } ?: plan.allocations
         val jobs = plan.employment.simulate(date, changes)
         val flow = CashFlow(IncomeState(jobs, other, date), bills.expensePlanOn(date), allocation, plan.goals)

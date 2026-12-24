@@ -53,7 +53,7 @@ class ScenariosTest {
         assertThrows(IllegalArgumentException::class.java) {
             inputs.compare(date.plusDays(1), listOf(delayed, change(Change.RAISE, 100)))
         }
-        assertNull(inputs.compare(date.plusYears(1), listOf(delayed)).proposed.flow.income.pay)
+        assertNull(inputs.compare(date.plusYears(2), listOf(delayed)).proposed.flow.income.pay)
     }
 
     @Test fun withdrawalOffsetsBorrowingOnceAndUsesOnePayment() {

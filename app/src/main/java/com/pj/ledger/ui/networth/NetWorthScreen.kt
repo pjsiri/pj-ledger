@@ -2,6 +2,7 @@ package com.pj.ledger.ui.networth
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -24,7 +25,7 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 @Composable
-fun NetWorthScreen(summaryOnly: Boolean = false, openDebt: () -> Unit = {}) {
+fun NetWorthScreen(summaryOnly: Boolean = false, openWorth: () -> Unit = {}, openDebt: () -> Unit = {}) {
     val app = LocalContext.current.applicationContext as LedgerApplication
     val model = viewModel<WorthViewModel> { WorthViewModel(app.worthRepository) }
     val result by model.records.collectAsStateWithLifecycle()
@@ -33,29 +34,31 @@ fun NetWorthScreen(summaryOnly: Boolean = false, openDebt: () -> Unit = {}) {
         Text(if (result == null) "Loading net worth…" else "Net worth unavailable. Check balances and storage.")
         return
     }
-    WorthContent(records, model, summaryOnly, openDebt)
+    WorthContent(records, model, summaryOnly, openWorth, openDebt)
 }
 
 @Composable
-internal fun WorthContent(records: WorthRecords, model: WorthViewModel, summaryOnly: Boolean, openDebt: () -> Unit) {
+internal fun WorthContent(records: WorthRecords, model: WorthViewModel, summaryOnly: Boolean, openWorth: () -> Unit = {}, openDebt: () -> Unit) {
     val worth = records.current
     val hidden = LocalAmountsHidden.current
     val history = records.history
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Wine, contentColor = Color.White) {
+    val card = if (summaryOnly) Modifier.clickable(onClickLabel = "Open Net Worth", onClick = openWorth) else Modifier
+    Surface(card.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Wine, contentColor = Color.White) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Current net worth", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            Amount(worth.net, MaterialTheme.typography.displaySmall)
+            if (worth.hasRecords) Amount(worth.knownNet, MaterialTheme.typography.displaySmall)
             when {
                 !worth.hasRecords -> Text("Add an asset or a current liability to begin.")
-                worth.missing > 0 -> Text("Incomplete · missing asset values: ${worth.missing}")
+                worth.missing > 0 -> Text("Incomplete · ${worth.missing} missing " + if (worth.missing == 1) "balance excluded" else "balances excluded")
                 worth.estimated -> Text("Includes estimated values")
             }
-            if (worth.hasRecords) {
+            if (summaryOnly) Text(if (worth.missing > 0) "Complete balances ›" else "View net worth ›")
+            if (!summaryOnly && worth.hasRecords) {
                 HorizontalDivider(color = Color.White.copy(alpha = 0.25f))
-                Metric("Total assets", worth.totalAssets)
+                Metric(if (worth.missing > 0) "Known assets" else "Total assets", worth.knownAssets)
                 Metric("Total liabilities", worth.totalLiabilities)
                 if (worth.propertyEquity != null) Metric("Property equity", worth.propertyEquity)
-                history.lastOrNull()?.let { last ->
+                if (worth.net != null) history.lastOrNull()?.let { last ->
                     Metric("Change since ${last.month}", worth.net?.let { change(it, last.net()) })
                 }
             }
@@ -64,7 +67,7 @@ internal fun WorthContent(records: WorthRecords, model: WorthViewModel, summaryO
     if (summaryOnly) return
     if (hidden) Text("Show amounts to edit balances and view history.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button({ model.edit(AssetDraft()) }, enabled = !hidden && !model.busy) { Text("Add asset") }
+        AddEntryButton("Add asset", enabled = !hidden && !model.busy) { model.edit(AssetDraft()) }
         OutlinedButton(openDebt) { Text("Manage debts") }
     }
     var tab by rememberSaveable { mutableIntStateOf(0) }

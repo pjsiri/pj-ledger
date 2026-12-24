@@ -7,7 +7,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RecoveryTest {
-    private val empty = Archive(1, emptyList(),
+    private val empty = Archive(2, emptyList(),
         emptyList(),
         emptyList(),
         emptyList(),
@@ -23,6 +23,12 @@ class RecoveryTest {
     private val password = UUID.randomUUID().toString()
     private val record = Asset("demo", "Example", AssetKind.CASH, 105, false)
     private val original = empty.copy(assets = listOf(record))
+
+    @Test fun legacyArchiveUpgradesButIncompleteNewArchiveFails() {
+        val old = original.bytes().decodeToString().replace(",\"deposits\":[]", "")
+        assertThrows(IllegalArgumentException::class.java) { Archive.decode(old.encodeToByteArray()) }
+        assertEquals(original, Archive.decode(old.replace("\"version\":2", "\"version\":1").encodeToByteArray()))
+    }
 
     @Test fun authenticatedAndRandomized() {
         val bytes = original.bytes()
@@ -55,7 +61,7 @@ class RecoveryTest {
     }
 
     @Test fun rejectsBadVersionsDuplicatesBrokenLinksAndFractionalCents() {
-        assertThrows(IllegalArgumentException::class.java) { empty.copy(version = 2).validated() }
+        assertThrows(IllegalArgumentException::class.java) { empty.copy(version = 3).validated() }
         assertThrows(IllegalArgumentException::class.java) { Archive.decode("{}".encodeToByteArray()) }
         assertThrows(IllegalArgumentException::class.java) { empty.copy(assets = listOf(record, record)).validated() }
         val bad = """{"profileVersion":1,"assets":[{"id":"demo","centsNzd":"1.005"}]}"""

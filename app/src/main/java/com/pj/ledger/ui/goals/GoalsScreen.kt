@@ -13,43 +13,91 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pj.ledger.LedgerApplication
-import com.pj.ledger.data.local.entity.Goal
+import com.pj.ledger.data.local.entity.*
 import com.pj.ledger.domain.calculator.*
 import com.pj.ledger.domain.model.Frequency
 import com.pj.ledger.ui.components.*
+import com.pj.ledger.ui.networth.AssetDraft
+import com.pj.ledger.ui.networth.AssetEditor
+import com.pj.ledger.ui.networth.WorthViewModel
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.flow.*
 
 internal class GoalsViewModel(app: LedgerApplication) : ViewModel() {
     private val repo = app.overviewRepository
-    val records = combine(repo.targets, app.worthRepository.records) { goals, worth -> goals to worth.current }
+    private val dates = flow {
+        while (true) {
+            emit(aucklandToday())
+            kotlinx.coroutines.delay(60_000)
+        }
+    }.distinctUntilChanged()
+    data class State(val goals: List<Goal>, val worth: NetWorth, val receipts: List<GoalDeposit>, val today: LocalDate)
+    val records = combine(repo.targets, app.worthRepository.records, repo.receipts, dates) { goals, worth, receipts, today ->
+        State(goals, worth.current, receipts, today)
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    suspend fun record(item: PendingDeposit, decision: DepositDecision, amount: Long) =
+        repo.record(item.goal, item.day.toEpochDay(), decision, amount, item.balance)
     suspend fun save(goal: Goal) = repo.save(goal)
     suspend fun remove(goal: Goal) = repo.remove(goal)
 }
 
 @Composable
-fun GoalsScreen(summary: Boolean = false) {
+fun GoalsScreen(summary: Boolean = false, investmentsOnly: Boolean = false, openInvestments: () -> Unit = {}) {
     if (LocalAmountsHidden.current) {
-        Text("Savings goals hidden")
+        if (!summary) Text("Show amounts to manage goals.")
         return
     }
     val app = LocalContext.current.applicationContext as LedgerApplication
     val model = viewModel<GoalsViewModel> { GoalsViewModel(app) }
     val state by model.records.collectAsStateWithLifecycle()
-    val (goals, worth) = state ?: return
+    val (goals, worth, receipts, today) = state ?: return
+    var pending by remember { mutableStateOf<PendingDeposit?>(null) }
+    pending?.let { DepositEditor(it, model) { pending = null } }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    Text("Savings goals", style = MaterialTheme.typography.titleMedium)
-    if (!summary) {
-        Text("Contributions start one interval from today for estimates. They stay in the plan until edited and never change balances.")
-        Button({ editing = "" }) { Text("Add goal") }
+    var balanceId by remember { mutableStateOf<String?>(null) }
+    goals.firstOrNull { it.id == balanceId && it.assetId == null }?.let { goal ->
+        key(goal) {
+            var value by remember { mutableStateOf(goal.saved.decimalText()) }
+            PlanEditor("Current balance · ${goal.name}", { balanceId = null }, save = {
+                model.save(goal.copy(saved = value.planUnits()))
+            }, remove = null) {
+                PlanField("Current balance (NZD)", value) { value = it }
+                Text("Updates progress only. Your target and planned contributions stay the same.")
+            }
+        }
     }
-    if (goals.isEmpty()) Text("Set a target in More → Goals.")
-    for (goal in if (summary) goals.take(3) else goals) {
-        val row = GoalProgress(goal, worth, aucklandToday())
-        OutlinedCard(Modifier.fillMaxWidth()) {
+    val balances = viewModel<WorthViewModel> { WorthViewModel(app.worthRepository) }
+    if (!investmentsOnly) balances.draft?.let { draft ->
+        key(draft) { AssetEditor(draft, worth, balances) }
+    }
+    val visible = goals.filter { goal ->
+        when {
+            investmentsOnly -> goal.isPortfolio(worth)
+            summary -> !goal.name.trim().equals("Everyday buffer", true) &&
+                !goal.name.trim().equals("Everyday account buffer", true)
+            else -> true
+        }
+    }
+    if (visible.isEmpty() && (summary || investmentsOnly)) return
+    if (summary || investmentsOnly) {
+        Text(if (investmentsOnly) "Investment goals" else "Savings goals", style = MaterialTheme.typography.titleMedium)
+    }
+    if (!summary && !investmentsOnly) {
+        AddEntryButton("Add goal") { editing = "" }
+        if (receipts.isNotEmpty()) DepositHistory(receipts)
+    }
+    if (visible.isEmpty()) EmptyHint("No goals yet", "Set a target and enter your progress or link an existing balance.")
+    for (goal in visible) {
+        val last = receipts.filter { it.goalId == goal.id }.maxOfOrNull { it.dueDay }
+        val row = GoalProgress(goal, worth, today, last)
+        val due = goal.nextDeposit(last)
+        val portfolio = !investmentsOnly && goal.isPortfolio(worth)
+        OutlinedCard(onClick = {
+            if (portfolio) openInvestments() else editing = goal.id
+        }, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(goal.name, style = MaterialTheme.typography.titleMedium)
                 Text((row.balance?.let(::formatNzd) ?: "Unknown") + " of " + formatNzd(goal.target))
@@ -59,10 +107,29 @@ fun GoalsScreen(summary: Boolean = false) {
                 }
                 if (goal.assetId != null) Text(row.asset?.let { it.name + if (it.estimated) " · estimated" else "" }
                     ?: "Linked asset outside current net worth")
+                if (summary && portfolio) Text("View investments ›", color = MaterialTheme.colorScheme.primary)
+                if (!portfolio && !investmentsOnly) {
+                    if (goal.assetId == null) {
+                        TextButton({ balanceId = goal.id }) { Text("Edit current balance") }
+                    } else row.asset?.let { asset ->
+                        TextButton({ balances.edit(AssetDraft(asset)) }) { Text("Edit current balance") }
+                    }
+                }
+                if (due != null && (!summary || due <= today)) {
+                    Text((if (due < today) "Overdue" else "Next deposit") + " · $due · " + formatNzd(goal.contribution))
+                    if (due <= today) {
+                        TextButton({ pending = PendingDeposit(goal, due, row.balance, row.asset?.name) }) {
+                            Text("Review deposit")
+                        }
+                    }
+                    if (!summary) {
+                        val projected = row.projectedThrough(today.plusMonths(12).minusDays(1))
+                        if (projected != null) Text("In 12 months · " + formatNzd(projected))
+                        Text("From today’s balance, excluding overdue deposits and growth.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 if (!summary) {
-                    Text((if (goal.investment) "Investment" else "Cash") + " · " + formatNzd(goal.contribution) +
-                        " · " + if (goal.interval == 1) goal.frequency.name.lowercase() else
-                            "every " + goal.interval + " " + goal.frequency.name.lowercase() + " periods")
                     goal.targetDay?.let { Text("Target date · " + LocalDate.ofEpochDay(it)) }
                     if (row.remaining != 0L) Text("Estimated completion · " + (row.completion ?: "Unavailable"))
                     TextButton({ editing = goal.id }) { Text("Edit goal") }
@@ -78,26 +145,26 @@ fun GoalsScreen(summary: Boolean = false) {
     }
 }
 
+private fun Goal.isPortfolio(worth: NetWorth) = investment || name.trim().equals("Investment portfolio", true) ||
+    worth.assets.any { it.id == assetId && it.kind == com.pj.ledger.data.local.entity.AssetKind.INVESTMENT }
+
 @Composable
 private fun GoalEditor(model: GoalsViewModel, old: Goal?, assets: Map<String, String>, close: () -> Unit) {
     var name by remember { mutableStateOf(old?.name.orEmpty()) }
     var target by remember { mutableStateOf(old?.target.decimalText()) }
     var saved by remember { mutableStateOf(old?.saved.decimalText()) }
     var link by remember { mutableStateOf(old?.assetId) }
-    var amount by remember { mutableStateOf((old?.contribution ?: 0L).decimalText()) }
-    var frequency by remember { mutableStateOf(old?.frequency ?: Frequency.MONTHLY) }
-    var interval by remember { mutableStateOf((old?.interval ?: 1).toString()) }
     var investment by remember { mutableStateOf(old?.investment ?: false) }
     var date by remember { mutableStateOf(old?.targetDay?.let { LocalDate.ofEpochDay(it).toString() }.orEmpty()) }
     PlanEditor(if (old == null) "New goal" else "Edit goal", close, save = {
         require(name.isNotBlank()) { "Enter a goal name." }
         val total = target.planUnits()
         require(total > 0) { "Target must be positive." }
-        val step = requireNotNull(interval.toIntOrNull()?.takeIf { it in 1..1200 }) { "Use an interval of 1 to 1200." }
         require(link == null || assets.containsKey(link)) { "Select a current asset or manual progress." }
         model.save(Goal(old?.id ?: UUID.randomUUID().toString(), name.trim(), total,
-            saved.takeIf { link == null && it.isNotBlank() }?.planUnits(), amount.planUnits(), frequency, step,
-            investment, date.takeIf { it.isNotBlank() }?.planDate()?.toEpochDay(), link))
+            saved.takeIf { link == null && it.isNotBlank() }?.planUnits(), old?.contribution ?: 0L,
+            old?.frequency ?: Frequency.MONTHLY, old?.interval ?: 1,
+            investment, date.takeIf { it.isNotBlank() }?.planDate()?.toEpochDay(), link, old?.firstDepositDay))
     }, remove = if (old == null) null else ({ model.remove(old) })) {
         PlanField("Goal name", name, KeyboardType.Text) { name = it }
         PlanField("Target (NZD)", target) { target = it }
@@ -108,15 +175,10 @@ private fun GoalEditor(model: GoalsViewModel, old: Goal?, assets: Map<String, St
         }
         if (link == null) PlanField("Saved (NZD, blank if unknown)", saved) { saved = it }
         PlanField("Target date (optional YYYY-MM-DD)", date, KeyboardType.Text) { date = it }
-        Text("Contributions count toward your Overview target. Higher goal totals raise the allocation.")
+        Text("Goal type")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(!investment, { investment = false }, { Text("Cash") })
             FilterChip(investment, { investment = true }, { Text("Investment") })
         }
-        PlanField("Contribution (NZD)", amount) { amount = it }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Frequency.entries.forEach { f -> FilterChip(f == frequency, { frequency = f }, { Text(f.name.lowercase()) }) }
-        }
-        PlanField("Every N periods", interval, KeyboardType.Number) { interval = it }
     }
 }

@@ -33,13 +33,40 @@ data class CashFlow(
     val allocations: AllocationPlan?,
     val goals: List<Goal> = emptyList()
 ) {
-    val investments = allocations?.let { goals.allocation(true, it.investments) }
-    val cash = allocations?.let { goals.allocation(false, it.cash) }
+    // No explicit plan means zero additional targets. Existing goal commitments still apply.
+    private val activeGoals = goals.filter { (it.firstDepositDay ?: Long.MIN_VALUE) <= income.today.toEpochDay() }
+    val investments = activeGoals.allocation(true, allocations?.investments ?: 0L)
+    val cash = activeGoals.allocation(false, allocations?.cash ?: 0L)
     val spending = expenses.total.complete
     val savings = income.net?.let { net -> spending?.let { net - it } }
     val savingsRate = income.net?.let { savings?.percentageOf(it) }
-    val unallocated = if (investments != null && cash != null) savings?.minus(investments + cash) else null
+    val unallocated = savings?.minus(investments + cash)
+    val beforeMissingCosts = if (spending == null) income.net?.minus(expenses.total.known) else null
+    // Preview only. Downstream financial calculations still require complete expenses.
+    val indicativeRate = income.net?.let { beforeMissingCosts?.percentageOf(it) }
 }
+
+/** Sum exact monthly averages before rounding. These are flows, never changes to stored assets.
+ * Missing costs make every subsequent total provisional. Missing income breaks the cumulative total.
+ */
+internal data class SavingsProjection(
+    val saved: AnnualRate? = AnnualRate.ZERO,
+    val investments: AnnualRate = AnnualRate.ZERO,
+    val cash: AnnualRate = AnnualRate.ZERO,
+    val provisional: Boolean = false
+) {
+    val free = saved?.minus(investments + cash)
+}
+
+internal fun List<CashFlow>.projectSavings() = runningFold(SavingsProjection()) { previous, month ->
+    val available = month.savings ?: month.beforeMissingCosts
+    SavingsProjection(
+        previous.saved?.let { total -> available?.let { total + it } },
+        previous.investments + month.investments,
+        previous.cash + month.cash,
+        previous.provisional || month.spending == null
+    )
+}.drop(1)
 
 data class OverviewInputs(
     val employment: EmploymentRecords,

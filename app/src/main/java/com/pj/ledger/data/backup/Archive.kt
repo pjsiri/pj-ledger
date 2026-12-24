@@ -23,7 +23,8 @@ internal val primaryKeys = mapOf(
     "assets" to "id",
     "history" to "month",
     "goals" to "id",
-    "scenarios" to "id"
+    "scenarios" to "id",
+    "deposits" to "id"
 )
 
 /** Schema of a complete snapshot. All collections required, even when empty. */
@@ -42,13 +43,14 @@ internal data class Archive(
     val assets: List<Asset>,
     val history: List<WorthSnapshot>,
     val goals: List<Goal>,
-    val scenarios: List<Scenario>
+    val scenarios: List<Scenario>,
+    val deposits: List<GoalDeposit> = emptyList()
 ) {
     fun document() = archiveJson.encodeToJsonElement(this).jsonObject
     fun bytes() = archiveJson.encodeToString(serializer(), this).encodeToByteArray()
 
     fun validated(): Archive {
-        require(version == 1)
+        require(version == 2)
         val doc = document()
         for ((table, key) in primaryKeys) {
             val rows = doc.getValue(table).jsonArray
@@ -67,7 +69,11 @@ internal data class Archive(
         }
         expenses.forEach { it.startDay?.let(::day); it.endDay?.let(::day) }
         debts.forEach { day(it.firstDue); it.expiry?.let(::day) }
-        goals.forEach { it.targetDay?.let(::day) }
+        goals.forEach { it.targetDay?.let(::day); it.firstDepositDay?.let(::day) }
+        deposits.forEach {
+            day(it.dueDay)
+            require(day(it.recordedDay) <= today)
+        }
         fun links(ids: List<String>, valid: List<String>) {
             require(ids.distinct().size == ids.size && valid.toSet().containsAll(ids))
         }
@@ -94,7 +100,22 @@ internal data class Archive(
     }
 
     companion object {
-        fun decode(bytes: ByteArray) = archiveJson.decodeFromString(serializer(),
-            bytes.decodeToString(throwOnInvalidSequence = true)).validated()
+        fun empty() = Archive(
+            version = 2, jobs = emptyList(), payroll = emptyList(), leave = emptyList(),
+            cadences = emptyList(), income = emptyList(), categories = emptyList(),
+            expenses = emptyList(), allocations = emptyList(), debts = emptyList(),
+            assets = emptyList(), history = emptyList(), goals = emptyList(), scenarios = emptyList()
+        )
+
+        fun decode(bytes: ByteArray): Archive {
+            val doc = archiveJson.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true)).jsonObject
+            val snapshot = archiveJson.decodeFromJsonElement(serializer(), doc)
+            if (snapshot.version == 1) {
+                require("deposits" !in doc && snapshot.goals.none { it.firstDepositDay != null })
+                return snapshot.copy(version = 2).validated()
+            }
+            require("deposits" in doc)
+            return snapshot.validated()
+        }
     }
 }

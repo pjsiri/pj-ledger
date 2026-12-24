@@ -82,6 +82,7 @@ class RepaymentTest {
         assertEquals(0L, outlook[1].income.pay!!.compulsory)
         assertEquals(0L, outlook[1].income.pay!!.additional)
         assertEquals(1250L, settings.loanBalance!!)
-        assertNull(jobs.studentProjection(LocalDate.of(2028, 1, 1)))
+        assertNotNull(jobs.studentProjection(LocalDate.of(2028, 1, 1)))
+        assertNull(jobs.studentProjection(LocalDate.of(2028, 4, 1)))
     }
 }

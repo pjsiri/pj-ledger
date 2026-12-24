@@ -46,6 +46,13 @@ class AnnualRate private constructor(
 
     operator fun minus(other: AnnualRate) = this + AnnualRate(-other.numerator, other.denominator)
 
+    /** Drawing only. Tiny categories must not disappear due to percentage label rounding. */
+    internal fun chartShare(total: AnnualRate): Float {
+        if (!total.isPositive()) return 0f
+        return (numerator * total.denominator).toBigDecimal()
+            .divide((denominator * total.numerator).toBigDecimal(), 12, RoundingMode.HALF_EVEN).toFloat()
+    }
+
     /** Divide exact rates before rounding the percentage for display. */
     fun percentageOf(base: AnnualRate): BigDecimal? {
         if (base.numerator.signum() == 0) return null

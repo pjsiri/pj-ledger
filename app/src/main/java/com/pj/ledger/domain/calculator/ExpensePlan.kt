@@ -13,7 +13,9 @@ data class ExpenseTotal(val known: AnnualRate, val missing: Int) {
 
 data class ExpensePlan(
     val total: ExpenseTotal,
-    val byCategory: Map<String, ExpenseTotal>
+    val byCategory: Map<String, ExpenseTotal>,
+    val missingRows: List<Expense> = emptyList(),
+    val activeRows: List<Expense> = emptyList()
 )
 
 private fun List<Expense>.subtotal(): ExpenseTotal {
@@ -24,5 +26,6 @@ private fun List<Expense>.subtotal(): ExpenseTotal {
 /** Current planning rates, not transactions due within a calendar month. */
 fun List<Expense>.expensePlanOn(date: LocalDate): ExpensePlan {
     val active = filter { it.statusOn(date) == ExpenseStatus.ACTIVE }
-    return ExpensePlan(active.subtotal(), active.groupBy { it.category }.mapValues { it.value.subtotal() })
+    return ExpensePlan(active.subtotal(), active.groupBy { it.category }.mapValues { it.value.subtotal() },
+        active.filter { it.cents == null }, active)
 }

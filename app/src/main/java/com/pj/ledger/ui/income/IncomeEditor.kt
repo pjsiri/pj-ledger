@@ -65,6 +65,8 @@ class IncomeEditor(val title: String, val help: String = "") {
             val start = field("Start month (YYYY-MM)", if (change) "" else old?.start.orEmpty())
             val end = field("End month (optional YYYY-MM)", old?.end.orEmpty())
             val salary = money("Annual base salary", old?.salary)
+            val precision = choice("Salary basis", listOf("Recorded", "Estimated"),
+                if (old?.estimated == true && !change) "Estimated" else "Recorded")
             val hourly = money("Hourly rate (optional)", old?.hourly)
             val hours = field("Contracted weekly hours (optional)", old?.weeklyHours.orEmpty(), KeyboardType.Decimal)
             val onCall = money("On-call per payment", old?.allowance ?: 0)
@@ -77,7 +79,7 @@ class IncomeEditor(val title: String, val help: String = "") {
                     start.text.trim(), end.value(), requireNotNull(salary.cents()), hourly.cents(),
                     hours.value()?.also { require(it.matches(Regex("[0-9]{1,3}([.][0-9]+)?"))) },
                     requireNotNull(onCall.cents()), Frequency.valueOf(unit.text),
-                    interval.count(), requireNotNull(extras.cents())
+                    interval.count(), requireNotNull(extras.cents()), precision.text == "Estimated"
                 )
                 jobs.save(record, if (change) old?.id else null)
             }

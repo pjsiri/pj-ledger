@@ -37,6 +37,15 @@ class LedgerDatabaseTest {
             assertTrue(runCatching { db.goalDao().save(goal.copy(id = "other")) }.isFailure)
             assertTrue(runCatching { worth.remove(asset) }.isFailure)
             assertEquals(listOf(goal), db.goalDao().observe().first())
+            val plan = com.pj.ledger.data.local.entity.AllocationPlan(100, 200)
+            val changed = goal.copy(contribution = 75L, interval = 2)
+            db.allocationDao().saveContributions(plan, listOf(changed))
+            assertEquals(listOf(changed), db.goalDao().observe().first())
+            assertTrue(runCatching {
+                db.allocationDao().saveContributions(plan.copy(cash = 300L), listOf(goal, goal.copy(id = "deleted")))
+            }.isFailure)
+            assertEquals(plan, db.allocationDao().observe().first())
+            assertEquals(listOf(changed), db.goalDao().observe().first())
             db.goalDao().remove(goal)
             assertEquals(listOf(asset), db.worthDao().assets())
         } finally {
@@ -129,6 +138,17 @@ class LedgerDatabaseTest {
         helper.runMigrationsAndValidate(name, 7, true).close()
         helper.runMigrationsAndValidate(name, 8, true).close()
         helper.runMigrationsAndValidate(name, 9, true).close()
+        helper.runMigrationsAndValidate(name, 10, true).use { old ->
+            old.execSQL("INSERT INTO goals (id,name,target,saved,contribution,frequency,interval,investment) VALUES ('legacy','Example',500,100,25,'WEEKLY',1,0)")
+        }
+        helper.runMigrationsAndValidate(name, 11, true).use { upgraded ->
+            upgraded.query("SELECT saved, contribution, firstDepositDay FROM goals WHERE id='legacy'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(100L, it.getLong(0))
+                assertEquals(25L, it.getLong(1))
+                assertTrue(it.isNull(2))
+            }
+        }
         val db = Room.databaseBuilder(context, LedgerDatabase::class.java, name).build()
         try {
             runBlocking {

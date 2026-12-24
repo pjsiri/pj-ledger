@@ -1,6 +1,6 @@
 # PJ's Ledger development roadmap
 
-Phases 1–10 implemented. Personal migration, physical security checks and Phase 11 release work remain open. Phase 1 app shell verified. The Compose shell, navigation, display preferences, amount masking and backup exclusions are in place. The build, three local tests and four API 37 emulator tests passed. Emulator checks confirmed that dark mode and masking survive a cold start. Verified single-line tabs at 100% and 150% font scale with full accessibility names. On the Galaxy S26+ (API 37), verified portrait bounds and accessibility labels, hidden amount descriptions, navigation and cold-start persistence of dark mode and privacy. Restored system theme and visible amounts. Manual TalkBack listening remains open. Financial screens were placeholders at the end of Phase 1.
+Phases 1–10 implemented. Phase 11 is in progress. Continue independently of the former website. Phase 1 app shell verified. The Compose shell, navigation, display preferences, amount masking and backup exclusions are in place. The build, three local tests and four API 37 emulator tests passed. Emulator checks confirmed that dark mode and masking survive a cold start. Verified single-line tabs at 100% and 150% font scale with full accessibility names. On the Galaxy S26+ (API 37), verified portrait bounds and accessibility labels, hidden amount descriptions, navigation and cold-start persistence of dark mode and privacy. Restored system theme and visible amounts. Manual TalkBack listening remains open. Financial screens were placeholders at the end of Phase 1.
 All later phases are planned. Follow AGENTS.md for financial rules, privacy, engineering and phase handoffs. Update this file as work progresses.
 
 ## 0 · Project inspection
@@ -41,7 +41,7 @@ For Overview use the complete active total. Mark incomplete plans with missing p
 
 ## 5 · Overview
 
-Implemented reactive monthly and yearly cash flow, savings rate, employment history, category donut, planning assumptions and 12 monthly snapshots. Room schema 5 stores optional monthly investment and cash targets. Both amounts must be set for unallocated cash. Phase 8 reconciles these aggregate targets with goal contributions.
+Implemented reactive monthly and yearly cash flow, savings rate, employment history, category donut, planning assumptions and 12 monthly snapshots. Room schema 5 stores optional monthly investment and cash targets. Unset amounts default to zero. Phase 8 reconciles these aggregate targets with goal contributions.
 
 The outlook shows current and next 11 monthly run rates, excluding past leave payouts from future estimates. Payroll is unavailable beyond verified tax years. Loan balances remain fixed until Phase 6. Add net worth, goals and scenario previews in their respective phases. Full build, 25 local tests and 11 API 37 emulator tests passed. Physical S26+ verification remains pending.
 
@@ -62,7 +62,7 @@ Save a monthly snapshot manually in History. The chart appears with two saved mo
 
 Room schema 8 adds cash and investment goals. More → Goals supports manual or linked progress, target dates, recurring contributions, percentage, remaining amount and estimated completion. Overview previews up to three goals. One current asset can supply one balance. Unlink before deleting an asset. Deleting a goal preserves the asset.
 
-Estimates assume the first payment one interval from today, no growth and a final partial payment. Contributions continue in the spending plan until edited. Each allocation uses the larger of the Overview target and summed goal contributions for that category. Missing Overview targets keep unallocated cash unknown.
+Undated estimates assume a first payment one interval from today. Dated estimates use the next scheduled occurrence on or after today and exclude processed dates. No growth is assumed. Contributions continue in the spending plan until edited. Each allocation uses the larger of the Overview target and summed goal contributions for that category. Existing goal commitments still apply when Overview targets are unset.
 
 ## 9 · Scenarios
 
@@ -80,7 +80,7 @@ Phases 8 and 9 passed the full build, 43 local tests and 18 API 37 emulator test
 
 ### Implementation status
 
-Optional AndroidX Biometric or device-credential gate, idle and background locking, protected windows and local-only document selection are available in Settings. Existing cloud and transfer exclusions remain. Encrypted backups cover all 13 Room tables. Screen and authentication preferences remain on the device. The app checks the written bytes before recording the backup time. CSV is explicitly unencrypted.
+Optional AndroidX Biometric or device-credential gate, idle and background locking, protected windows and local-only document selection are available in Settings. Existing cloud and transfer exclusions remain. Encrypted backups cover all 14 Room tables. Screen and authentication preferences remain on the device. The app checks the written bytes before recording the backup time. CSV is explicitly unencrypted.
 
 See [RECOVERY.md](RECOVERY.md) for standard JWE files, profile mapping, opt-in field conflicts and restore checks. Unmapped website exports require conversion to the documented contract. No personal inputs used or uploaded. Before using real records, verify credentials, idle timeout, local picker and recovery on the S26+ with fictional data and a separate test installation.
 
@@ -94,5 +94,38 @@ Full build passed with 47 local tests, 20 API 37 emulator tests, zero lint error
 4. For an explicitly authorised manual backup, stage only the exact verified file, inspect staged paths, then commit and push manually. No automatic sync. Keep a separate recoverable offline copy.
 
 ## 11 · Private release
+
+### 11.2 · Financial quality of life
+
+Version 1.7 (9) adds opt-in Auckland deposit dates, explicit confirmation and history, upcoming payments, goal projections and an in-app monthly snapshot reminder. Needs attention highlights incomplete records on the device. Room 11 preserves existing goals with no schedule until a date is set. Existing recurring planning amounts remain active without a date. A future first date delays the per-goal allocation until then. Monthly targets remain independent. Bill dates use recorded start dates or debt due dates as planning anchors. Manual progress and linked assets require a known balance before a deposit can be applied.
+
+The 1.7 build passed 54 local tests and 30 API 37 emulator tests across the main and focused runs, including migration from Room 10, encrypted recovery, rollback, privacy and date selection. Private imported values require owner review on the device.
+
+### 11.3 · Reliability and first-run setup (planned only)
+
+If the app is shared publicly in future, make a fresh install useful without registration, email or an account. Offer an optional local display name. Guide people through income and payroll, expenses, balances, debts and goals in short steps with clear progress, a review and an option to skip any step or the entire flow. Allow resuming and editing later in Settings. Keep blanks unknown. Offer recovery as a separate path. Existing users should go directly to their ledger. No owner data, templates containing personal details or internet dependency. No public release is authorised.
+
+Verify payroll examples, recovery on an isolated install, locking, upgrades, accessibility, performance and offline use. Keep signing and distribution separate for 11.4.
+
+### 11.1 · UI and navigation polish
+
+Version 1.6 (8) gives each destination one collapsing header, keeps the brand on Overview and preserves the privacy action. Short fades, consistent add controls and targeted empty states simplify navigation. Tapping away clears employment and spending selections. Dragging and scrolling remain available. Signed distribution, recovery checks on a separate installation and final device accessibility checks remain open.
+
+### Earlier development builds
+
+Version 1.5 (7) groups contributions with cash flow. Overview edits monthly targets and goal commitments together. Category spending shows the known total for the selected period. Net worth shows a labelled partial figure while snapshots still require full balances. The adaptive launcher, header and lock screen share a PJ monogram.
+
+Version 1.4 (6) separates legacy employment labels, adds drag selection and interactive expense categories, and opens Net Worth from Overview. Goal cards edit manual or linked balances. The shorter dashboard shows provisional rates before missing costs and cumulative monthly savings, investment and cash plans, and the remainder. No deposits are scheduled or posted. Existing records are preserved.
+
+Version 1.3 (5) adds straight employment history segments, interactive expense corrections and goal shortcuts. Everyday buffer stays in Goals only. Investments shares investment and KiwiSaver balances with Net Worth. Available to save shows income less expenses before contributions. Missing expenses have a provisional upper limit and a shortcut to complete them. The outlook explains incomplete months and supports payroll through March 2028.
+
+Version 1.2 (code 4) adds normalized profile support and a current-record selection with separate conflict, goal and older budget review. New profiles preserve pay history, confirmed income statuses and payroll assumptions. The income chart supports tapping chronological points and stepping through roles. Room 10 persists estimate labels. Settings can clear financial records in a guarded transaction, preserving device preferences and exported files. See RECOVERY.md for safe reimport. Full build, 48 local and 24 emulator tests passed, including a failed wipe rollback, encrypted repeat import and chart interaction. Confirm actual balances and pay privately after the merge.
+
+Version 1.1.1 (code 3) fixes the Android file picker crash by explicitly depending on Fragment 1.8.9. The full build, 47 local tests and 22 emulator tests passed. Verified picker launch on API 37 and installed the in-place debug update on the S26+. Confirm the private file selection and merge on the phone.
+
+Version 1.1 (code 2) starts native profile migration. The schemaVersion 1 mapper previews employment, payroll, leave, income, expenses, debt, assets, goals and supported disabled scenarios. Missing dates, unverified balances, older costs, assumptions and competing alternatives require review. Use RECOVERY.md for opt-in import. The real merge and reconciliation require private confirmation on the phone.
+
+Full build passed with 47 local and 21 API 37 emulator tests, including fictional encrypted profile import, repeat import, replacement and rollback. Lint reported zero errors and 17 dependency warnings. Verified an in-place debug update and launch on the S26+. A debug installation is not a signed production release. Back up and verify recovery before any signing transition.
+
 
 Polish UX, accessibility and performance. Run regression, migration and recovery tests. Verify debug and signed release builds, stable application ID, increasing version codes, secure signing-key continuity and an in-place update on the Galaxy S26+. Verify offline use. No Play distribution.

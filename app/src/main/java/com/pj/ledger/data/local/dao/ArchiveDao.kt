@@ -5,6 +5,12 @@ import com.pj.ledger.data.local.entity.*
 
 @Dao
 interface ArchiveDao {
+    @Query("SELECT * FROM goal_deposits ORDER BY id")
+    suspend fun deposits(): List<GoalDeposit>
+    @Query("DELETE FROM goal_deposits")
+    suspend fun clearDeposits()
+    @Insert suspend fun insertDeposits(rows: List<GoalDeposit>)
+
     @Query("SELECT * FROM employment ORDER BY id")
     suspend fun jobs(): List<Employment>
     @Query("DELETE FROM employment")

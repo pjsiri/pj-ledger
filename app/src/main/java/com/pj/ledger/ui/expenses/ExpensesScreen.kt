@@ -23,7 +23,7 @@ import com.pj.ledger.domain.calculator.*
 import com.pj.ledger.ui.components.Amount
 import com.pj.ledger.ui.components.formatNzd
 import com.pj.ledger.ui.components.LocalAmountsHidden
-import com.pj.ledger.ui.theme.Wine
+import com.pj.ledger.ui.theme.LocalLedgerColors
 import java.time.LocalDate
 
 @Composable
@@ -48,8 +48,9 @@ internal fun ExpenseContent(model: ExpenseViewModel) {
         FilterChip(!monthly, { monthly = false }, { Text("Yearly") })
     }
     val plan = state.plan
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Wine,
-        contentColor = androidx.compose.ui.graphics.Color.White) {
+    val ledgerColors = LocalLedgerColors.current
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = ledgerColors.hero,
+        contentColor = ledgerColors.onHero) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (plan.total.missing == 0) "Active expenses" else "Known subtotal · incomplete")
             val amount = plan.total.known.displayCents(monthly)

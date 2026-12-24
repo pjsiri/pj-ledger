@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.*
 
 data class Selection(val slots: Map<String, String> = emptyMap(), val date: LocalDate? = null)
 
-class ScenarioRepository(db: LedgerDatabase, overview: OverviewRepository, worth: WorthRepository) {
+class ScenarioRepository(internal val db: LedgerDatabase, overview: OverviewRepository, worth: WorthRepository) {
     private val dao = db.scenarioDao()
     val inputs = combine(overview.inputs, db.expenseDao().expenses(), worth.records) { plan, manual, records ->
         ScenarioInputs(plan, manual, records.current)
@@ -33,7 +33,7 @@ class ScenarioRepository(db: LedgerDatabase, overview: OverviewRepository, worth
         deselect(row.id)
     }
 
-    private fun deselect(id: String) = current.update { state ->
+    internal fun deselect(id: String) = current.update { state ->
         state.copy(slots = state.slots.filterValues { it != id })
     }
 }

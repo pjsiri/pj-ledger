@@ -42,6 +42,14 @@ abstract class EmploymentDao {
     @Query("SELECT * FROM leave_grants ORDER BY earned DESC")
     abstract fun grants(): Flow<List<LeaveGrant>>
     @Upsert abstract suspend fun save(grant: LeaveGrant)
+
+    @Transaction
+    open suspend fun saveForRole(grant: LeaveGrant, roleId: String) {
+        require(find(roleId)?.active(grant.earned.take(7)) == true) {
+            "Choose an earned date within this employment period."
+        }
+        save(grant)
+    }
     @Query("DELETE FROM leave_grants WHERE id = :id")
     abstract suspend fun removeGrant(id: String)
 

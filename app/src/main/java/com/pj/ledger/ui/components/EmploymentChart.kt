@@ -1,8 +1,8 @@
 package com.pj.ledger.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,19 +18,25 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import com.pj.ledger.data.local.entity.Employment
 import com.pj.ledger.domain.calculator.AnnualRate
-import com.pj.ledger.domain.calculator.regularRate
+import com.pj.ledger.data.local.entity.LeaveGrant
+import com.pj.ledger.data.local.entity.isPlaceholderTitle
+import com.pj.ledger.domain.calculator.aucklandToday
+import com.pj.ledger.domain.calculator.paidLeave
+import com.pj.ledger.domain.calculator.totalCompensation
+import java.time.LocalDate
 import com.pj.ledger.domain.model.Frequency
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-internal fun EmploymentChart(jobs: List<Employment>, gross: Boolean, month: String, monthly: Boolean = false) {
+internal fun EmploymentChart(jobs: List<Employment>, gross: Boolean, month: String, monthly: Boolean = false,
+    grants: List<LeaveGrant> = emptyList(), today: LocalDate = aucklandToday()) {
     if (jobs.isEmpty() || LocalAmountsHidden.current) return
     val rows = remember(jobs) { jobs.sortedBy { it.start } }
-    val amounts = remember(rows, gross, monthly) {
+    val amounts = remember(rows, gross, monthly, grants, today) {
         rows.map { job ->
-            val rate = if (gross) job.regularRate() else AnnualRate.of(job.salary, Frequency.YEARLY)
+            val rate = if (gross) job.totalCompensation(grants, today) else AnnualRate.of(job.salary, Frequency.YEARLY)
             if (monthly) rate.monthlyCents() else rate.yearlyCents()
         }
     }
@@ -46,6 +52,7 @@ internal fun EmploymentChart(jobs: List<Employment>, gross: Boolean, month: Stri
         i > 0 && rows[i - 1].end?.let { index(it) + 1 < index(rows[i].start) } == true
     }
     var selected by rememberChartSelection()
+    var cursor by remember(rows, amounts) { mutableStateOf<Offset?>(null) }
     val active = rows.indexOfFirst { it.id == selected }.takeIf { it >= 0 }
         ?: rows.indexOfLast { it.start <= month }.coerceAtLeast(0)
     val job = rows[active]
@@ -59,39 +66,46 @@ internal fun EmploymentChart(jobs: List<Employment>, gross: Boolean, month: Stri
         Offset(x(index(rows[i].start)) * width, y(i) * height)
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(job.employer, style = MaterialTheme.typography.titleMedium)
-        if (job.title != "Role unspecified") Text(job.title, style = MaterialTheme.typography.bodyMedium)
-        Text(label(job.start) + " – " + (job.end?.let(::label) ?: "Present") +
-            if (job.estimated) " · Estimated" else " · Recorded")
-        Amount(amounts[active], MaterialTheme.typography.headlineSmall)
-        Text((if (monthly) "Monthly average" else "Annual rate") +
-            if (gross) " · including on-call" else " · base salary")
-        if (active > 0) {
-            val delta = amounts[active] - amounts[active - 1]
-            Text((if (delta > 0) "+" else "") + formatNzd(delta) + " from previous role",
-                style = MaterialTheme.typography.labelLarge,
-                color = if (delta < 0) MaterialTheme.colorScheme.error else accent)
-        }
         Canvas(Modifier.fillMaxWidth().height(190.dp).padding(horizontal = 12.dp, vertical = 6.dp)
             .semantics { contentDescription = "Employment history. Use Previous or Next to inspect each pay change." }
             .pointerInput(rows, amounts, month) {
-                fun select(x: Float) {
-                    val nearest = rows.indices.minBy { i ->
-                        kotlin.math.abs(point(i, size.width.toFloat(), size.height.toFloat()).x - x)
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val points = rows.indices.map { point(it, size.width.toFloat(), size.height.toFloat()) }
+                    fun nearest(p: Offset) = points.indices.minBy { (points[it] - p).getDistanceSquared() }
+                    val start = nearest(down.position)
+                    val grabbed = (points[start] - down.position).getDistance() <= 26.dp.toPx()
+                    var tracking = grabbed
+                    if (grabbed) {
+                        selected = rows[start].id
+                        down.consume()
                     }
-                    selected = rows[nearest].id
-                }
-                detectHorizontalDragGestures(onDragStart = { select(it.x) }) { change, _ ->
-                    change.consume()
-                    select(change.position.x)
-                }
-            }
-            .pointerInput(rows, amounts) {
-                detectTapGestures { tap ->
-                    val nearest = rows.indices.minBy { i ->
-                        (point(i, size.width.toFloat(), size.height.toFloat()) - tap).getDistanceSquared()
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                            if (change.id != down.id || change.isConsumed) break
+                            val delta = change.position - down.position
+                            if (!tracking && delta.getDistance() > viewConfiguration.touchSlop) {
+                                if (kotlin.math.abs(delta.y) > kotlin.math.abs(delta.x)) break
+                                tracking = true
+                            }
+                            if (!change.pressed) {
+                                val hit = if (tracking && cursor != null)
+                                    chartPosition(points, change.position, grabbed).second else start
+                                selected = rows[hit].id
+                                change.consume()
+                                break
+                            }
+                            if (tracking) {
+                                change.consume()
+                                val hit = chartPosition(points, change.position, grabbed)
+                                cursor = hit.first
+                                selected = rows[hit.second].id
+                            }
+                        }
+                    } finally {
+                        cursor = null
                     }
-                    selected = rows[nearest].id
                 }
             }) {
             val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
@@ -123,17 +137,36 @@ internal fun EmploymentChart(jobs: List<Employment>, gross: Boolean, month: Stri
                 drawCircle(primary, 4.dp.toPx(), p, style = Stroke(2.dp.toPx(),
                     pathEffect = if (rows[i].estimated) dash else null))
             }
-            if (selected == job.id) {
-                val marker = point(active, size.width, size.height)
-                drawLine(accent, marker, Offset(marker.x, size.height), 1.dp.toPx())
-                drawCircle(accent.copy(alpha = 0.22f), 10.dp.toPx(), marker)
-                drawCircle(surface, 7.dp.toPx(), marker)
-                drawCircle(accent, 5.dp.toPx(), marker)
-            }
+            val marker = cursor ?: point(active, size.width, size.height)
+            drawLine(accent, marker, Offset(marker.x, size.height), 1.dp.toPx())
+            drawCircle(accent.copy(alpha = 0.22f), 10.dp.toPx(), marker)
+            drawCircle(surface, 7.dp.toPx(), marker)
+            drawCircle(accent, 5.dp.toPx(), marker)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label(rows.first().start))
             if (rows.size > 1) Text(label(end))
+        }
+        Text(job.employer, style = MaterialTheme.typography.titleMedium)
+        if (!job.title.isPlaceholderTitle()) Text(job.title, style = MaterialTheme.typography.bodyMedium)
+        Text(label(job.start) + " – " + (job.end?.let(::label) ?: "Present") +
+            if (job.estimated) " · Estimated" else " · Recorded")
+        Amount(amounts[active], MaterialTheme.typography.headlineSmall)
+        val components = buildList {
+            add("Base salary")
+            if (gross) {
+                if (job.allowance > 0) add("on-call")
+                if ((job.overtimeHours?.toBigDecimal()?.signum() ?: 0) > 0) add("overtime")
+                if (job.paidLeave(grants, today) != null) add("paid leave cash-out")
+                if (job.extras > 0) add("other taxable pay")
+            }
+        }
+        Text((if (monthly) "Monthly average" else "Annual rate") + " · " + components.joinToString(" + "))
+        if (active > 0) {
+            val delta = amounts[active] - amounts[active - 1]
+            Text((if (delta > 0) "+" else "") + formatNzd(delta) + " from previous role",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (delta < 0) MaterialTheme.colorScheme.error else accent)
         }
         Text("Tap or drag across the chart." + if (gaps.isEmpty()) "" else " Dashed lines span employment gaps.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -144,4 +177,31 @@ internal fun EmploymentChart(jobs: List<Employment>, gross: Boolean, month: Stri
             TextButton({ selected = rows[active + 1].id }, enabled = active < rows.lastIndex) { Text("Next") }
         }
     }
+}
+
+/** Project a grabbed marker onto the nearest line segment, including steep changes.
+ * Horizontal scrubbing away from markers uses the time axis. Labels always use real records.
+ */
+internal fun chartPosition(points: List<Offset>, touch: Offset, grabbed: Boolean): Pair<Offset, Int> {
+    var best = points.first()
+    var index = 0
+    var distance = Float.POSITIVE_INFINITY
+    for (i in 1..points.lastIndex) {
+        val a = points[i - 1]
+        val v = points[i] - a
+        val relative = touch - a
+        val fraction = when {
+            !grabbed && v.x != 0f -> relative.x / v.x
+            v.getDistanceSquared() == 0f -> 0f
+            else -> (relative.x * v.x + relative.y * v.y) / v.getDistanceSquared()
+        }.coerceIn(0f, 1f)
+        val candidate = a + v * fraction
+        val d = if (grabbed) (touch - candidate).getDistanceSquared() else kotlin.math.abs(touch.x - candidate.x)
+        if (d < distance) {
+            distance = d
+            best = candidate
+            index = if (fraction < 0.5f) i - 1 else i
+        }
+    }
+    return best to index
 }

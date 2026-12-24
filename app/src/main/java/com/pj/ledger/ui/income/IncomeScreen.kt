@@ -100,7 +100,8 @@ private fun Pay(state: IncomeState, open: (IncomeEditor) -> Unit) {
     }
     state.pay?.let { pay ->
         CardBlock("Annual pay estimate") {
-            Metric("Regular gross including on-call", pay.regular)
+            Metric(if ((state.current?.allowance ?: 0L) > 0) "Regular gross including on-call" else "Base salary", pay.regular)
+            state.current?.overtimeCents()?.let { Metric("Overtime · 1.5×", it) }
             Metric("Other taxable pay", state.current?.extras)
             Metric("Paid leave cash-outs this tax year", pay.cashOut)
             Metric("Total taxable pay", pay.taxable)
@@ -122,29 +123,61 @@ private fun Pay(state: IncomeState, open: (IncomeEditor) -> Unit) {
 @Composable
 private fun History(state: IncomeState, open: (IncomeEditor) -> Unit) {
     val jobs = state.employment.jobs
-    AddEntryButton("Add employment", enabled = !LocalAmountsHidden.current) { open(IncomeEditor.job()) }
+    val current = state.current
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        AddEntryButton("Add employment", enabled = !LocalAmountsHidden.current) {
+            if (current == null) open(IncomeEditor.job()) else menu = true
+        }
+        if (current != null && !LocalAmountsHidden.current) {
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text("New role") }, { menu = false; open(IncomeEditor.job()) })
+                DropdownMenuItem({ Text("New compensation") }, {
+                    menu = false
+                    open(IncomeEditor.job(current, true))
+                })
+            }
+        }
+    }
     if (jobs.isEmpty()) EmptyHint("No employment history", "Add your current role first. Earlier roles can be added later.")
     else CardBlock("Employment history") {
         var gross by rememberSaveable { mutableStateOf(false) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(!gross, { gross = false }, { Text("Base") })
-            FilterChip(gross, { gross = true }, { Text("With on-call") })
+            FilterChip(gross, { gross = true }, { Text("Total comp") })
         }
-        if (!LocalAmountsHidden.current) EmploymentChart(jobs, gross, state.month)
+        if (!LocalAmountsHidden.current) EmploymentChart(jobs, gross, state.month, grants = state.employment.grants, today = state.today)
         else Text("Chart hidden")
     }
+    if (jobs.isNotEmpty()) Text("Cash-outs come from Days in lieu for each role’s latest tax year. Unpaid days are excluded.",
+        style = MaterialTheme.typography.bodySmall)
     for (role in jobs.asReversed()) {
         val status = when {
             role.active(state.month) -> "Current"
             role.start > state.month -> "Upcoming"
             else -> "Past"
         }
-        CardBlock(if (role.title == "Role unspecified") role.employer else role.title + " · " + role.employer) {
+        CardBlock(if (role.title.isPlaceholderTitle()) role.employer else role.title + " · " + role.employer) {
             Text("$status · ${role.start} – ${role.end ?: "open"}")
             Metric("Annual base", role.salary)
-            Metric("Regular gross", role.regularRate().yearlyCents())
-            Action("New compensation") { open(IncomeEditor.job(role, true)) }
-            Action("Edit employment") { open(IncomeEditor.job(role)) }
+            if (role.allowance > 0) Metric("Annual on-call", AnnualRate.of(role.allowance, role.frequency, role.interval).yearlyCents())
+            Metric("Overtime · 1.5×", role.overtimeCents())
+            Metric("Days in lieu · paid cash-out", role.paidLeave(state.employment.grants, state.today))
+            if (role.extras > 0) Metric("Other taxable pay", role.extras)
+            Metric("Total comp", role.totalCompensation(state.employment.grants, state.today).yearlyCents())
+            val grants = state.employment.grants.filter { role.active(it.earned.take(7)) }
+            if (!LocalAmountsHidden.current && grants.isNotEmpty()) {
+                Text("Days in lieu · " + grants.sumOf { it.remaining().toLong() } + " available")
+                grants.forEach { grant ->
+                    TextButton({ open(IncomeEditor.grant(grant, role)) }) {
+                        Text(grant.reason + " · " + grant.earned + if (grant.approved) " · Edit" else " · Pending")
+                    }
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Action("Edit") { open(IncomeEditor.job(role)) }
+                if (role.start <= state.month) Action("Add days in lieu") { open(IncomeEditor.grant(role = role)) }
+            }
         }
     }
 }
@@ -191,6 +224,9 @@ private fun Leave(state: IncomeState, open: (IncomeEditor) -> Unit) {
     for (grant in grants) {
         val eligible = LocalDate.parse(grant.earned).plusMonths(settings.eligibilityMonths.toLong())
         CardBlock(grant.reason) {
+            state.employment.jobs.singleOrNull { it.active(grant.earned.take(7)) }?.let {
+                Text(it.employer + " · " + it.title, style = MaterialTheme.typography.bodyMedium)
+            }
             Text("${grant.earned} · " + if (grant.approved) "Approved" else "Pending")
             Text("${grant.days} earned · ${grant.taken} taken · ${grant.paidDays} paid · ${grant.remaining()} available")
             if (grant.remaining() > 0) Text("Eligible from $eligible subject to approval")

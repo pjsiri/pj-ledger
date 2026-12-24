@@ -149,7 +149,7 @@ private fun Goal.isPortfolio(worth: NetWorth) = investment || name.trim().equals
     worth.assets.any { it.id == assetId && it.kind == com.pj.ledger.data.local.entity.AssetKind.INVESTMENT }
 
 @Composable
-private fun GoalEditor(model: GoalsViewModel, old: Goal?, assets: Map<String, String>, close: () -> Unit) {
+internal fun GoalEditor(model: GoalsViewModel, old: Goal?, assets: Map<String, String>, close: () -> Unit) {
     var name by remember { mutableStateOf(old?.name.orEmpty()) }
     var target by remember { mutableStateOf(old?.target.decimalText()) }
     var saved by remember { mutableStateOf(old?.saved.decimalText()) }

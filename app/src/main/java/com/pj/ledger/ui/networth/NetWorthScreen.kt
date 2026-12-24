@@ -10,7 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -20,7 +19,7 @@ import com.pj.ledger.LedgerApplication
 import com.pj.ledger.data.local.entity.*
 import com.pj.ledger.data.repository.WorthRecords
 import com.pj.ledger.ui.components.*
-import com.pj.ledger.ui.theme.Wine
+import com.pj.ledger.ui.theme.LocalLedgerColors
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
@@ -43,7 +42,8 @@ internal fun WorthContent(records: WorthRecords, model: WorthViewModel, summaryO
     val hidden = LocalAmountsHidden.current
     val history = records.history
     val card = if (summaryOnly) Modifier.clickable(onClickLabel = "Open Net Worth", onClick = openWorth) else Modifier
-    Surface(card.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Wine, contentColor = Color.White) {
+    val ledgerColors = LocalLedgerColors.current
+    Surface(card.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = ledgerColors.hero, contentColor = ledgerColors.onHero) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Current net worth", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             if (worth.hasRecords) Amount(worth.knownNet, MaterialTheme.typography.displaySmall)
@@ -54,7 +54,7 @@ internal fun WorthContent(records: WorthRecords, model: WorthViewModel, summaryO
             }
             if (summaryOnly) Text(if (worth.missing > 0) "Complete balances ›" else "View net worth ›")
             if (!summaryOnly && worth.hasRecords) {
-                HorizontalDivider(color = Color.White.copy(alpha = 0.25f))
+                HorizontalDivider(color = ledgerColors.onHero.copy(alpha = 0.25f))
                 Metric(if (worth.missing > 0) "Known assets" else "Total assets", worth.knownAssets)
                 Metric("Total liabilities", worth.totalLiabilities)
                 if (worth.propertyEquity != null) Metric("Property equity", worth.propertyEquity)

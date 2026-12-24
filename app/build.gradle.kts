@@ -16,8 +16,8 @@ android {
         applicationId = "com.pj.ledger"
         minSdk = 28
         targetSdk = 37
-        versionCode = 9
-        versionName = "1.7"
+        versionCode = 16
+        versionName = "1.14"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -50,13 +50,14 @@ internal data class Archive(
     fun bytes() = archiveJson.encodeToString(serializer(), this).encodeToByteArray()
 
     fun validated(): Archive {
-        require(version == 2)
+        require(version == 3)
         val doc = document()
         for ((table, key) in primaryKeys) {
             val rows = doc.getValue(table).jsonArray
             val keys = rows.map { it.jsonObject.getValue(key).jsonPrimitive.content }
             require(keys.all { it.isNotBlank() } && keys.distinct().size == rows.size)
         }
+        jobs.forEach { it.totalCompensation(leave, aucklandToday()).yearlyCents() }
         require(categories.all { it.name.isNotBlank() })
         require(payroll.size <= 1 && allocations.size <= 1)
         require(jobs.sortedBy { it.start }.zipWithNext().all { (a, b) -> a.end != null && a.end < b.start })
@@ -101,7 +102,7 @@ internal data class Archive(
 
     companion object {
         fun empty() = Archive(
-            version = 2, jobs = emptyList(), payroll = emptyList(), leave = emptyList(),
+            version = 3, jobs = emptyList(), payroll = emptyList(), leave = emptyList(),
             cadences = emptyList(), income = emptyList(), categories = emptyList(),
             expenses = emptyList(), allocations = emptyList(), debts = emptyList(),
             assets = emptyList(), history = emptyList(), goals = emptyList(), scenarios = emptyList()
@@ -112,9 +113,8 @@ internal data class Archive(
             val snapshot = archiveJson.decodeFromJsonElement(serializer(), doc)
             if (snapshot.version == 1) {
                 require("deposits" !in doc && snapshot.goals.none { it.firstDepositDay != null })
-                return snapshot.copy(version = 2).validated()
-            }
-            require("deposits" in doc)
+            } else require("deposits" in doc)
+            if (snapshot.version in 1..2) return snapshot.copy(version = 3).validated()
             return snapshot.validated()
         }
     }

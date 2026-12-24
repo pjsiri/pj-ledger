@@ -101,11 +101,30 @@ Version 1.7 (9) adds opt-in Auckland deposit dates, explicit confirmation and hi
 
 The 1.7 build passed 54 local tests and 30 API 37 emulator tests across the main and focused runs, including migration from Room 10, encrypted recovery, rollback, privacy and date selection. Private imported values require owner review on the device.
 
-### 11.3 · Reliability and first-run setup (planned only)
+### 11.3 · Reliability and first-run setup
 
-If the app is shared publicly in future, make a fresh install useful without registration, email or an account. Offer an optional local display name. Guide people through income and payroll, expenses, balances, debts and goals in short steps with clear progress, a review and an option to skip any step or the entire flow. Allow resuming and editing later in Settings. Keep blanks unknown. Offer recovery as a separate path. Existing users should go directly to their ledger. No owner data, templates containing personal details or internet dependency. No public release is authorised.
+Version 1.8 (10) offers optional offline setup on a fresh install. Enter a local display name, use the regular editors for income, payroll, expenses, debts, balances and goals, or restore an encrypted backup. No account or email is required. Each Save persists immediately. Skip individual steps or finish later and resume under Settings. Review shows gaps and links back to editors. Existing installations bypass the welcome flow. More omits the privacy action. Employment history supports scrubbing along steep segments from a marker.
 
-Verify payroll examples, recovery on an isolated install, locking, upgrades, accessibility, performance and offline use. Keep signing and distribution separate for 11.4.
+Version 1.9 (11) handles legacy bullet and dash job labels in the editor. Add employment offers a new role or a compensation change for the current job. Scenario previews compare monthly or yearly net income with savings, unallocated cash and optional detail. Apply requires individual confirmation against current records. Future changes stay hypothetical. Applying salary changes uses the current Auckland month. Prior leave payouts require manual review. A confirmed change removes its scenario in the same transaction.
+
+Version 1.10 (12) repairs legacy employer and title fields on upgrade, including middle dots and misspelled placeholders. Employment history offers Base and Total comp. Optional annual overtime uses time and a half. Paid days in lieu come from dated leave records. Archive v3 retains overtime hours and accepts older backups.
+
+Version 1.11 (13) adds a local profile header on More and a photo picker in Settings. Super Admin requests the device PIN, password or pattern each time. App lock forces screenshots off and disabling the lock leaves protection on until explicitly changed. Employment cards record and edit leave by earned month using the existing Days in lieu records. Debt charts current liabilities through the next 12 months, excluding proposed mortgages. Stale or insufficient repayment schedules require review before displaying a projection.
+
+Version 1.12 (14) adds horizontal debt chart scrubbing and removes the redundant More heading. Super Admin accepts biometrics or the same device credential fallback as app unlock. With app lock enabled, screenshot approval lasts only until backgrounding, manual lock or timeout. The app lock screen, setup and Super Admin stay protected. With app lock disabled the preference is persistent.
+
+Version 1.13 (15) keeps the theme selector visible and groups Settings into Profile & setup, Security, Backup and recovery, and Data tools. Open one section at a time. Reset is separated from ordinary backup and restore.
+
+### 11.4 · Release readiness
+
+Version 1.14 (16) completes the final pre-release polish and readiness checks:
+
+- Added a persistent accent colour picker in Settings → Appearance preserving the original wine/burgundy theme as `Default` plus `Emerald`, `Blue`, `Lavender`, `Rose`, `Amber`, and `Monochrome` presets. Centralised theme tokens in `ui/theme/` with WCAG AA contrast checks, invariant semantic colours (income teal, expense/warning amber, error red), and explicit `primaryContainer`/`onPrimaryContainer`/`surfaceContainerLow` mappings.
+- Updated Overview charts so the employment history chart highlights the current role immediately on load and the spending ring supports smooth drag/slide scrubbing with a live centre category label.
+- Verified the merged release manifest (no `INTERNET` permission, `allowBackup="false"`, full cloud/device-transfer exclusions, only `MainActivity` exported), R8 optimization rules (`kotlinx.serialization`, Room, and Nimbus preserved with zero stripped backup/crypto classes), Git hygiene (no tracked secrets or personal data), and lint (0 errors, 18 dependency-version notices).
+- Added independent worked IRD/ACC payroll verification examples for 2026–27 and 2027–28 plus overtime calculation checks in `PayrollTest.kt`. Updated `RECOVERY.md` (payload v3 reference) and added `README.md`.
+
+Remaining owner-only steps: sign the release APK with the private release key outside Git, rehearse a password-protected restore on an isolated installation using fictional data, install the signed upgrade in place on the Galaxy S26+, and complete the final physical-device lock, screenshot-policy, offline, TalkBack, and 150% font-scale checks. No public release is authorised.
 
 ### 11.1 · UI and navigation polish
 

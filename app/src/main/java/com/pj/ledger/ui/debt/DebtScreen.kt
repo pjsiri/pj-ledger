@@ -1,6 +1,17 @@
 package com.pj.ledger.ui.debt
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.input.pointer.pointerInput
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -44,6 +55,7 @@ internal fun DebtContent(model: DebtViewModel, openIncome: () -> Unit) {
     val hidden = LocalAmountsHidden.current
     if (hidden) Text("Show amounts to edit debts and see payoff projections.")
     AddEntryButton("Add debt", enabled = !hidden) { model.edit(DebtDraft()) }
+    if (!hidden) DebtOutlook(state)
     StudentCard(state, openIncome, model::edit)
     for (debt in state.records.debts) {
         key(debt.id) {
@@ -55,6 +67,60 @@ internal fun DebtContent(model: DebtViewModel, openIncome: () -> Unit) {
     } else Text("Estimates assume equal periods and no fees. Update balances and due dates manually.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (!hidden) model.draft?.let { key(it) { DebtEditor(it, state, model) } }
+}
+
+@Composable
+private fun DebtOutlook(state: DebtState) {
+    if (state.outstanding == 0L) return
+    Panel("Debt outlook") {
+        val points = state.outlook
+        if (points == null) {
+            Metric("Current debt", state.outstanding)
+            Text("Check payroll, repayment amounts and next due dates to see a 12-month estimate.")
+            return@Panel
+        }
+        var month by remember(points) { mutableIntStateOf(12) }
+        val date = state.date.plusMonths(month.toLong()).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("en-NZ")))
+        Metric("Current debt", points.first())
+        Metric(if (month == 0) "Today" else "Estimated · " + date, points[month])
+        val colors = MaterialTheme.colorScheme
+        fun select(x: Float, width: Int) {
+            if (width > 0) month = (x * points.size / width).toInt().coerceIn(points.indices)
+        }
+        Canvas(Modifier.fillMaxWidth().height(115.dp)
+            .semantics {
+                contentDescription = "Debt projection by month"
+                stateDescription = if (month == 0) "Today" else "Month $month"
+            }
+            .pointerInput(points) { detectTapGestures { select(it.x, size.width) } }
+            .pointerInput(points) {
+                detectHorizontalDragGestures(onDragStart = { select(it.x, size.width) }) { change, _ ->
+                    change.consume()
+                    select(change.position.x, size.width)
+                }
+            }) {
+            val slot = size.width / points.size
+            val width = slot * 0.72f
+            points.forEachIndexed { i, amount ->
+                val height = (amount.toDouble() / points.first() * size.height).toFloat()
+                val left = i * slot + (slot - width) / 2
+                val color = if (month == i) colors.primary else colors.secondary.copy(alpha = 0.55f)
+                drawRoundRect(color, Offset(left, size.height - height), Size(width, height), CornerRadius(4.dp.toPx()))
+                if (amount == 0L) drawCircle(color, 2.dp.toPx(), Offset(left + width / 2, size.height - 2.dp.toPx()))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Now")
+            Text("6 months")
+            Text("12 months")
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton({ month-- }, enabled = month > 0) { Text("Previous month") }
+            TextButton({ month++ }, enabled = month < 12) { Text("Next month") }
+        }
+        Text("Tap or slide across the bars to see each month’s balance. Excludes proposed mortgages.",
+            style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 @Composable

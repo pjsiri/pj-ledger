@@ -88,6 +88,26 @@ internal class DebtState(val records: DebtRecords, val date: LocalDate) {
     val plans = records.debts.associate { debt ->
         debt.id to try { debt.project() } catch (_: ArithmeticException) { null }
     }
+    private val actual = records.debts.filter { !it.proposed && it.balance > 0L }
+    private val loan = records.jobs.settings?.loanBalance ?: 0L
+    val outstanding = try {
+        actual.fold(loan) { total, debt -> Math.addExact(total, debt.balance) }
+    } catch (_: ArithmeticException) { null }
+
+    // The first point is today's recorded balance. Later points include payments due by each anniversary.
+    val outlook: List<Long>? = if (outstanding == null || outstanding == 0L ||
+        (loan > 0 && student == null) || actual.any {
+            it.firstDue < date.toEpochDay() || plans[it.id] == null || plans[it.id]?.stop == ProjectionStop.INSUFFICIENT
+        }) null else List(13) { month ->
+        if (month == 0) outstanding else {
+            val through = date.plusMonths(month.toLong())
+            actual.fold(student?.after(month) ?: 0L) { total, debt ->
+                val schedule = requireNotNull(plans[debt.id])
+                val remaining = schedule.rows.takeWhile { it.date <= through }.lastOrNull()?.remaining ?: debt.balance
+                Math.addExact(total, remaining)
+            }
+        }
+    }
 }
 
 internal class DebtViewModel(private val repo: DebtRepository) : ViewModel() {

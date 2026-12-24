@@ -223,7 +223,14 @@ internal class RecoveryViewModel(private val app: LedgerApplication) : ViewModel
             app.scenarios.reset()
             clear()
             generation++
-            message = "Ledger updated. Scenario selections cleared."
+            // A completed restore exits first-run setup. Never retry a successful DB write
+            // if only the preferences update failed.
+            message = try {
+                app.displayPreferences.setup(false, com.pj.ledger.data.preferences.SetupStep.WELCOME, null)
+                "Ledger updated. Scenario selections cleared."
+            } catch (_: java.io.IOException) {
+                "Ledger updated. Setup progress could not be saved."
+            }
         }
     }
 }

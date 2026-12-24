@@ -1,6 +1,7 @@
 package com.pj.ledger.data.backup
 
 import com.pj.ledger.domain.calculator.toNzdCents
+import com.pj.ledger.data.local.entity.isPlaceholderTitle
 import kotlinx.serialization.json.*
 
 /** Stable table and row keys. Never infer amounts from labels, plans or notes. */
@@ -142,7 +143,7 @@ internal class Profile(
                     if (personal != null && current != null) {
                         // The reconstructed profile has no authority to clear known values or links.
                         input.entries.removeAll { it.value is JsonNull }
-                        if (table == "jobs") input.remove("title")
+                        if (table == "jobs" && !current.getValue("title").jsonPrimitive.content.isPlaceholderTitle()) input.remove("title")
                         if (table == "leave") listOf("taken", "paidDays", "paidDate", "paidCents").forEach(input::remove)
                     }
                     val item = Candidate(table, id, current, JsonObject(input))

@@ -12,7 +12,7 @@ import com.pj.ledger.ui.components.*
 import java.time.LocalDate
 import java.util.UUID
 
-private fun ScenarioInputs.sources(kind: Change): Map<String, String>? = when (kind) {
+internal fun ScenarioInputs.sources(kind: Change): Map<String, String>? = when (kind) {
     Change.COST -> manual.filterNot { row -> worth.debts.any { it.expenseId == row.id } }
         .associate { it.id to (it.name + " · every " + it.interval + " " + it.frequency.name.lowercase() + " period(s)") }
     Change.INCOME -> plan.other.filter { it.status == IncomeStatus.PROPOSED }.associate { it.id to it.name }

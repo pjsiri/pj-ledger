@@ -36,6 +36,7 @@ class LedgerAppTest {
             }
         }
         compose.onNodeWithText("More").performClick()
+        compose.onAllNodesWithText("More").assertCountEquals(1)
         for ((page, button) in listOf("Goals" to "Add goal", "Scenarios" to "Add scenario")) {
             compose.onNodeWithText(page).performScrollTo().performClick()
             compose.waitUntil(10000) { compose.onAllNodesWithText(button).fetchSemanticsNodes().isNotEmpty() }
@@ -77,7 +78,10 @@ class LedgerAppTest {
         }
         compose.onNodeWithContentDescription("Hide amounts").performClick()
         compose.onNodeWithText("More").performClick()
+        compose.onNodeWithContentDescription("Show amounts").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Hide amounts").assertDoesNotExist()
         compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Show amounts").assertExists()
         compose.onNodeWithText("Dark").performClick().assertIsSelected()
         compose.onNodeWithContentDescription("Back to More").performClick()
         compose.onNode(hasText("Overview") or hasContentDescription("Overview")).performClick()
@@ -91,6 +95,28 @@ class LedgerAppTest {
         compose.onAllNodes(hasContentDescription(" NZD", substring = true), useUnmergedTree = true)
             .assertCountEquals(0)
         compose.onNodeWithText("Employment history").assertDoesNotExist()
+    }
+
+    @Test fun accentPickerUpdatesSelectionAndResetsToDefault() {
+        compose.setContent {
+            var settings by remember { mutableStateOf(DisplaySettings(ThemeMode.Light, false)) }
+            PJsLedgerTheme(settings.theme == ThemeMode.Dark, settings.accent) {
+                LedgerApp(
+                    settings = settings,
+                    storageError = false,
+                    toggleVisibility = { settings = settings.copy(hidden = !settings.hidden) },
+                    setTheme = { settings = settings.copy(theme = it) },
+                    setAccent = { settings = settings.copy(accent = it) }
+                )
+            }
+        }
+        compose.onNodeWithText("More").performClick()
+        compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Default accent").assertIsSelected()
+        compose.onNodeWithContentDescription("Reset accent colour to default").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Emerald accent").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithContentDescription("Reset accent colour to default").assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription("Default accent").assertIsSelected()
     }
 
     @Test fun enlargedNavigationRetainsFullDestinationNames() {

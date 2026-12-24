@@ -57,6 +57,36 @@ private fun Long.percent(bps: Int) = (toBigDecimal() * bps.toBigDecimal())
 fun Employment.regularRate() = AnnualRate.of(salary, Frequency.YEARLY) +
     AnnualRate.of(allowance, frequency, interval)
 
+/** Annual planning hours at time and a half. Use the explicit rate when given.
+ * Otherwise derive cents/hour from base and 52 contracted weeks. Round only the final payment.
+ */
+fun Employment.overtimeCents(): Long? {
+    val hours = overtimeHours?.toBigDecimal() ?: return null
+    if (hours.signum() == 0) return 0L
+    val numerator = (hourly ?: salary).toBigDecimal() * hours * BigDecimal("1.5")
+    val divisor = if (hourly != null) BigDecimal.ONE else requireNotNull(weeklyHours).toBigDecimal() * 52.toBigDecimal()
+    return numerator.divide(divisor, 0, HALF_EVEN).longValueExact()
+}
+
+/** Only paid grants within this role's months in its latest NZ tax year. Never count accrued days. */
+fun Employment.paidLeave(grants: List<LeaveGrant>, today: LocalDate): Long? {
+    val until = end?.let { java.time.YearMonth.parse(it).atEndOfMonth() }?.let { minOf(it, today) } ?: today
+    val from = LocalDate.of(if (until.monthValue < 4) until.year - 1 else until.year, 4, 1)
+    var total: Long? = null
+    for (grant in grants) {
+        val date = grant.paidDate?.let(LocalDate::parse) ?: continue
+        if (date in from..until && active(java.time.YearMonth.from(date).toString())) {
+            total = Math.addExact(total ?: 0L, requireNotNull(grant.paidCents))
+        }
+    }
+    return total
+}
+
+fun Employment.totalCompensation(grants: List<LeaveGrant>, today: LocalDate): AnnualRate =
+    regularRate() + AnnualRate.of(extras, Frequency.YEARLY) +
+        AnnualRate.of(overtimeCents() ?: 0L, Frequency.YEARLY) +
+        AnnualRate.of(paidLeave(grants, today) ?: 0L, Frequency.YEARLY)
+
 fun leaveValue(salary: Long?, overrideCents: Long?, days: Long): Long? {
     require(days >= 0)
     return when {
@@ -84,7 +114,7 @@ fun PayrollRules.estimate(
     val regular = job.regularRate().yearlyCents()
     val paid = grants.filter { it.paidDate?.let { day -> LocalDate.parse(day) in start..today } == true }
         .fold(0L) { sum, grant -> Math.addExact(sum, requireNotNull(grant.paidCents)) }
-    val gross = Math.addExact(Math.addExact(regular, job.extras), paid)
+    val gross = Math.addExact(Math.addExact(Math.addExact(regular, job.extras), job.overtimeCents() ?: 0L), paid)
     val tax = incomeTax(gross)
     val levy = minOf(gross, levyCap).percent(levyBps)
     val employee = gross.percent(choices.employeeBps)

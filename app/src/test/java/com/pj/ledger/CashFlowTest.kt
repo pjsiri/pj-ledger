@@ -16,12 +16,36 @@ class CashFlowTest {
     private val expense = Expense("a", "Example", "Other", 6000, Frequency.MONTHLY)
     private val inputs = OverviewInputs(jobs, listOf(extra), listOf(expense), AllocationPlan(1000, 500))
 
+    @Test fun overtimeAndCashoutsAreOptionalAndCountedOnce() {
+        val role = job.copy(salary = 5200000, weeklyHours = "40", extras = 1000)
+        assertNull(role.overtimeCents())
+        assertNull(role.paidLeave(emptyList(), day))
+        val extra = role.copy(overtimeHours = "2.5")
+        assertEquals(9375L, extra.overtimeCents())
+        assertEquals(11250L, extra.copy(hourly = 3000).overtimeCents())
+        assertEquals(0L, job.copy(overtimeHours = "0").overtimeCents())
+        assertThrows(IllegalArgumentException::class.java) { job.copy(overtimeHours = "1") }
+        val grants = listOf(LeaveGrant("a", "Test", "2025-01-01", 2, true, paidDays = 1,
+            paidDate = "2026-07-01", paidCents = 8000))
+        assertNull(extra.copy(end = "2026-06").paidLeave(grants, day))
+        assertNull(extra.paidLeave(grants, LocalDate.of(2027, 4, 1)))
+        assertEquals(5218375L, extra.totalCompensation(grants, day).yearlyCents())
+        assertEquals(5218375L, requireNotNull(PayrollRules.on(day)).estimate(extra, PayrollSettings(), grants, day).taxable)
+    }
+
     @Test fun splitLegacyEmployerWithoutReplacingEditedTitles() {
         val legacy = job.copy(employer = "Example-Co – Senior Engineer", title = "Role unspecified")
         val split = legacy.withRoleFields()
         assertEquals("Example-Co", split.employer)
         assertEquals("Senior Engineer", split.title)
         assertEquals(split, split.withRoleFields())
+        for (separator in listOf("\u00A0—\u00A0", " ‑ ", " • ", " · ", "·")) {
+            val combined = legacy.copy(employer = "Example-Co" + separator + "Senior Engineer")
+            assertEquals(split, combined.withRoleFields())
+            val editor = com.pj.ledger.ui.income.IncomeEditor.job(combined)
+            assertEquals("Example-Co", editor.fields[0].text)
+            assertEquals("Senior Engineer", editor.fields[1].text)
+        }
         assertEquals(job, job.withRoleFields())
         assertEquals(legacy.copy(title = "Lead"), legacy.copy(title = "Lead").withRoleFields())
         assertEquals("Engineer", legacy.copy(employer = "Company - Engineer").withRoleFields().title)

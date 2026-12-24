@@ -89,4 +89,49 @@ class PayrollTest {
         assertEquals(40000L, leaveValue(null, 20000, 2)!!)
         assertThrows(IllegalArgumentException::class.java) { grant.copy(taken = 4) }
     }
+
+    @Test fun independentWorkedExamples2027And2028() {
+        // 2026–27: $65,000 gross, 3.5% employee / 3% employer KiwiSaver, $15,000 loan, $1,200 voluntary.
+        // Tax: 15,600*10.5% (1,638.00) + 37,900*17.5% (6,632.50) + 11,500*30% (3,450.00) = 11,720.50
+        // ACC: 65,000*1.75% = 1,137.50; Loan: (65,000 - 24,128)*12% = 4,904.64
+        val mid = rules.estimate(
+            job.copy(salary = 6_500_000),
+            PayrollSettings(employeeBps = 350, employerBps = 300, loanBalance = 1_500_000, voluntary = 120_000),
+            emptyList(),
+            LocalDate.of(2026, 7, 1)
+        )
+        assertEquals(1_172_050L, mid.tax)
+        assertEquals(113_750L, mid.levy)
+        assertEquals(227_500L, mid.employee)
+        assertEquals(195_000L, mid.employer)
+        assertEquals(490_464L, mid.compulsory)
+        assertEquals(120_000L, mid.additional)
+        assertEquals(4_376_236L, mid.takeHome)
+
+        // 2027–28: $190,000 gross, 4% employee KiwiSaver, no loan.
+        // Tax: 1,638.00 + 6,632.50 + 7,380.00 + 33,627.00 + 3,900.00 = 53,177.50
+        // ACC: capped at 160,244 * 1.83% = 2,932.4652 -> HALF_EVEN 2,932.47
+        val high = PayrollRules.year2028.estimate(
+            job.copy(salary = 19_000_000),
+            PayrollSettings(employeeBps = 400, employerBps = null, loanBalance = null),
+            emptyList(),
+            LocalDate.of(2027, 7, 1)
+        )
+        assertEquals(5_317_750L, high.tax)
+        assertEquals(293_247L, high.levy)
+        assertEquals(760_000L, high.employee)
+        assertNull(high.employer)
+        assertEquals(0L, high.compulsory)
+        assertEquals(0L, high.additional)
+        assertEquals(12_629_003L, high.takeHome)
+    }
+
+    @Test fun overtimeUsesExplicitOrDerivedHourlyRate() {
+        val derived = job.copy(salary = 9_360_000, weeklyHours = "40", overtimeHours = "10")
+        assertEquals(67_500L, derived.overtimeCents())
+        val explicit = job.copy(hourly = 5_000, overtimeHours = "5.5")
+        assertEquals(41_250L, explicit.overtimeCents())
+        assertNull(job.overtimeCents())
+        assertEquals(0L, job.copy(overtimeHours = "0").overtimeCents())
+    }
 }

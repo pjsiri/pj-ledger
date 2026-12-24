@@ -142,11 +142,23 @@ class LedgerDatabaseTest {
             old.execSQL("INSERT INTO goals (id,name,target,saved,contribution,frequency,interval,investment) VALUES ('legacy','Example',500,100,25,'WEEKLY',1,0)")
         }
         helper.runMigrationsAndValidate(name, 11, true).use { upgraded ->
+            upgraded.execSQL("""INSERT INTO employment
+                (id, employer, title, start, salary, allowance, frequency, interval, extras, estimated)
+                VALUES ('example', 'Example · Senior Software Engineer', 'RRole unspecificied', '2025-01', 500, 0, 'WEEKLY', 1, 0, 0)""")
             upgraded.query("SELECT saved, contribution, firstDepositDay FROM goals WHERE id='legacy'").use {
                 assertTrue(it.moveToFirst())
                 assertEquals(100L, it.getLong(0))
                 assertEquals(25L, it.getLong(1))
                 assertTrue(it.isNull(2))
+            }
+        }
+        helper.runMigrationsAndValidate(name, 12, true).use { upgraded ->
+            upgraded.query("SELECT employer, title, salary, overtimeHours FROM employment WHERE id='example'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("Example", it.getString(0))
+                assertEquals("Senior Software Engineer", it.getString(1))
+                assertEquals(500L, it.getLong(2))
+                assertTrue(it.isNull(3))
             }
         }
         val db = Room.databaseBuilder(context, LedgerDatabase::class.java, name).build()

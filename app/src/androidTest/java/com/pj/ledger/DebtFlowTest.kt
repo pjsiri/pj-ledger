@@ -5,6 +5,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import com.pj.ledger.domain.calculator.aucklandToday
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.room.Room
@@ -72,7 +74,7 @@ class DebtFlowTest {
             val hidden = mutableStateOf(false)
             runBlocking {
                 repo.save(Debt("sample", "Demo", DebtKind.CARD, 12345, null, 0, 10000, 0,
-                    Frequency.MONTHLY, 21000, null, null, null, false, false, null))
+                    Frequency.MONTHLY, aucklandToday().plusDays(1).toEpochDay(), null, null, null, false, false, null))
             }
             compose.setContent {
                 PJsLedgerTheme(false) {
@@ -82,10 +84,25 @@ class DebtFlowTest {
                 }
             }
             compose.waitUntil(10000) { compose.onAllNodesWithText("Demo").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Debt outlook").assertExists()
+            val bars = compose.onNodeWithContentDescription("Debt projection by month").performScrollTo()
+            bars.performTouchInput {
+                down(centerRight)
+                moveTo(center, 150)
+            }
+            bars.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Month 6"))
+            bars.performTouchInput {
+                moveTo(centerLeft, 150)
+                up()
+            }
+            bars.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Today"))
+            bars.performTouchInput { click(centerRight) }
+            bars.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Month 12"))
             compose.onNodeWithText("Repayment schedule").performScrollTo().performClick()
             compose.onNodeWithText("Estimated repayments").assertIsDisplayed()
             compose.onNodeWithText("Close").performClick()
             compose.runOnIdle { hidden.value = true }
+            compose.onNodeWithText("Debt outlook").assertDoesNotExist()
             compose.onNodeWithText("Repayment schedule").assertDoesNotExist()
             compose.onNodeWithText("Add debt").assertIsNotEnabled()
             compose.onAllNodes(hasContentDescription(" NZD", substring = true), useUnmergedTree = true)

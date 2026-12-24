@@ -7,7 +7,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RecoveryTest {
-    private val empty = Archive(2, emptyList(),
+    private val empty = Archive(3, emptyList(),
         emptyList(),
         emptyList(),
         emptyList(),
@@ -27,7 +27,16 @@ class RecoveryTest {
     @Test fun legacyArchiveUpgradesButIncompleteNewArchiveFails() {
         val old = original.bytes().decodeToString().replace(",\"deposits\":[]", "")
         assertThrows(IllegalArgumentException::class.java) { Archive.decode(old.encodeToByteArray()) }
-        assertEquals(original, Archive.decode(old.replace("\"version\":2", "\"version\":1").encodeToByteArray()))
+        assertEquals(original, Archive.decode(old.replace("\"version\":3", "\"version\":1").encodeToByteArray()))
+    }
+
+    @Test fun optionalOvertimeSurvivesRecoveryAndOldBackupsStayBlank() {
+        val job = Employment("demo", "Example", "Engineer", "2025-01", null, 8000000, hourly = 3000)
+        val old = original.copy(version = 2, jobs = listOf(job)).bytes().decodeToString()
+            .replace(",\"overtimeHours\":null", "")
+        assertNull(Archive.decode(old.encodeToByteArray()).jobs.single().overtimeHours)
+        val next = original.copy(jobs = listOf(job.copy(overtimeHours = "3.25")))
+        assertEquals(next, Archive.decode(next.bytes()))
     }
 
     @Test fun authenticatedAndRandomized() {
@@ -61,7 +70,7 @@ class RecoveryTest {
     }
 
     @Test fun rejectsBadVersionsDuplicatesBrokenLinksAndFractionalCents() {
-        assertThrows(IllegalArgumentException::class.java) { empty.copy(version = 3).validated() }
+        assertThrows(IllegalArgumentException::class.java) { empty.copy(version = 4).validated() }
         assertThrows(IllegalArgumentException::class.java) { Archive.decode("{}".encodeToByteArray()) }
         assertThrows(IllegalArgumentException::class.java) { empty.copy(assets = listOf(record, record)).validated() }
         val bad = """{"profileVersion":1,"assets":[{"id":"demo","centsNzd":"1.005"}]}"""

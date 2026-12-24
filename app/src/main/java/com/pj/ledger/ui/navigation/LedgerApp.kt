@@ -5,21 +5,28 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -30,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.*
 import com.pj.ledger.data.preferences.*
 import com.pj.ledger.ui.components.*
+import com.pj.ledger.ui.theme.LocalLedgerColors
+import com.pj.ledger.ui.theme.palette
 
 private enum class Page(val label: String, val icon: Glyph) {
     Overview("Overview", Glyph.Grid),
@@ -57,6 +66,7 @@ fun LedgerApp(
     storageError: Boolean,
     toggleVisibility: () -> Unit,
     setTheme: (ThemeMode) -> Unit,
+    setAccent: (AccentTheme) -> Unit = {},
     security: @Composable () -> Unit = {}
 ) {
     val nav = rememberNavController()
@@ -95,8 +105,8 @@ fun LedgerApp(
                     composable(screen.name) {
                         val scroll = rememberScrollState()
                         Column(Modifier.fillMaxSize()) {
-                            PageHeader(screen, scroll, settings.hidden, toggleVisibility) { nav.popBackStack() }
-                            PageContent(scroll) {
+                            if (screen != Page.More) PageHeader(screen, scroll, settings.hidden, toggleVisibility) { nav.popBackStack() }
+                            PageContent(scroll, screen == Page.More) {
                                 if (storageError) Text("Display preferences unavailable. Check device storage.",
                                     color = MaterialTheme.colorScheme.error)
                                 when (screen) {
@@ -116,9 +126,14 @@ fun LedgerApp(
                                     Page.Goals -> com.pj.ledger.ui.goals.GoalsScreen(openInvestments = { nav.navigate(Page.Investments.name) })
                                     Page.Investments -> com.pj.ledger.ui.networth.InvestmentScreen()
                                     Page.Debt -> com.pj.ledger.ui.debt.DebtScreen { openTab(Page.Income) }
-                                    Page.More -> Menu(extras) { nav.navigate(it.name) { launchSingleTop = true } }
+                                    Page.More -> {
+                                        if (!settings.hidden) com.pj.ledger.ui.settings.ProfileHeader(settings) {
+                                            nav.navigate(Page.Settings.name) { launchSingleTop = true }
+                                        }
+                                        Menu(extras) { nav.navigate(it.name) { launchSingleTop = true } }
+                                    }
                                     Page.Settings -> {
-                                        Appearance(settings.theme, setTheme)
+                                        Appearance(settings.theme, setTheme, settings.accent, setAccent)
                                         security()
                                     }
                                     Page.Scenarios -> com.pj.ledger.ui.scenarios.ScenariosScreen()
@@ -181,11 +196,11 @@ private fun PageHeader(
 }
 
 @Composable
-private fun PageContent(scroll: ScrollState, content: @Composable ColumnScope.() -> Unit) {
+private fun PageContent(scroll: ScrollState, profilePage: Boolean, content: @Composable ColumnScope.() -> Unit) {
     // Keep the scroll range stable as the header gives space back to the page.
-    val collapse = COLLAPSE_DP.dp * collapseFraction(scroll)
+    val collapse = if (profilePage) 0.dp else COLLAPSE_DP.dp * collapseFraction(scroll)
     Column(Modifier.fillMaxSize().verticalScroll(scroll)
-        .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp + collapse),
+        .padding(start = 20.dp, end = 20.dp, top = if (profilePage) 20.dp else 4.dp, bottom = 24.dp + collapse),
         verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
 }
 
@@ -236,20 +251,120 @@ private fun Menu(items: List<Page>, open: (Page) -> Unit) {
 }
 
 @Composable
-private fun Appearance(theme: ThemeMode, setTheme: (ThemeMode) -> Unit) {
-    Text("Appearance", style = MaterialTheme.typography.titleMedium)
-    Panel {
-        Column(Modifier.selectableGroup()) {
-            ThemeMode.entries.forEach { mode ->
-                Row(Modifier.fillMaxWidth().selectable(theme == mode, role = Role.RadioButton,
-                    onClick = { setTheme(mode) }).padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(mode.label, Modifier.weight(1f))
-                    RadioButton(selected = theme == mode, onClick = null)
+private fun Appearance(
+    theme: ThemeMode,
+    setTheme: (ThemeMode) -> Unit,
+    accent: AccentTheme,
+    setAccent: (AccentTheme) -> Unit
+) {
+    Text("Appearance", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        ThemeMode.entries.forEachIndexed { index, mode ->
+            SegmentedButton(
+                selected = theme == mode,
+                onClick = { setTheme(mode) },
+                shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                icon = {}
+            ) { Text(if (mode == ThemeMode.System) "System" else mode.label) }
+        }
+    }
+    AccentPicker(accent, setAccent)
+}
+
+@Composable
+private fun AccentPicker(accent: AccentTheme, setAccent: (AccentTheme) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val isDark = LocalLedgerColors.current.isDark
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.outlineVariant)
+    ) {
+        Column(
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    "Accent colour",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurfaceVariant
+                )
+                TextButton(
+                    onClick = { setAccent(AccentTheme.Default) },
+                    enabled = accent != AccentTheme.Default,
+                    modifier = Modifier.semantics { contentDescription = "Reset accent colour to default" }
+                ) { Text("Reset") }
+            }
+            FlowRow(
+                Modifier.fillMaxWidth().padding(end = 8.dp).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AccentTheme.entries.forEach { option ->
+                    val selected = accent == option
+                    val palette = option.palette()
+                    val swatch = palette.primary(isDark)
+                    val checkColor = if (isDark) palette.darkOnPrimary else palette.lightOnPrimary
+                    Surface(
+                        shape = RoundedCornerShape(100),
+                        color = if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
+                        contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
+                        border = BorderStroke(
+                            if (selected) 1.5.dp else 1.dp,
+                            if (selected) colors.primary else colors.outlineVariant
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .selectable(
+                                selected = selected,
+                                role = Role.RadioButton,
+                                onClick = { setAccent(option) }
+                            )
+                            .semantics { contentDescription = "${option.label} accent" }
+                    ) {
+                        Row(
+                            Modifier.padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(20.dp)
+                                    .background(swatch, CircleShape)
+                                    .border(1.dp, colors.onSurface.copy(alpha = 0.14f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) {
+                                    Canvas(Modifier.size(12.dp)) {
+                                        val path = Path().apply {
+                                            moveTo(size.width * 0.18f, size.height * 0.52f)
+                                            lineTo(size.width * 0.42f, size.height * 0.76f)
+                                            lineTo(size.width * 0.84f, size.height * 0.26f)
+                                        }
+                                        drawPath(
+                                            path,
+                                            checkColor,
+                                            style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                option.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
         }
     }
-    Text("Use the eye button on any screen to hide or show amounts. Your choice is saved on this device.",
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

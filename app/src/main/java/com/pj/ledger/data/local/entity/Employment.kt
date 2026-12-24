@@ -6,14 +6,21 @@ import com.pj.ledger.domain.model.Frequency
 import java.time.LocalDate
 import java.time.YearMonth
 
-private val roleSeparator = Regex("""\s+[-–—]\s+""")
+private val roleSeparator = Regex("""[\s\p{Z}]+[\p{Pd}−][\s\p{Z}]+|[·•∙⋅‧]""")
+private val placeholder = Regex("""(?i)r{1,2}ole[\s\p{Z}]+(?:unspecified|unspecificied|unspecif(?:i)?ed)""")
 
-/** Legacy personal profiles combined both fields. Preserve explicit edits and company hyphens. */
+internal fun String.isPlaceholderTitle() = placeholder.matches(trim())
+
+internal fun splitLegacyRole(employer: String, title: String): Pair<String, String>? {
+    if (!title.isPlaceholderTitle()) return null
+    val parts = employer.split(roleSeparator, limit = 2).map { it.trim() }
+    if (parts.size != 2 || parts.any { it.isBlank() }) return null
+    return parts[0] to parts[1]
+}
+
 internal fun Employment.withRoleFields(): Employment {
-    if (!title.equals("Role unspecified", ignoreCase = true)) return this
-    val parts = employer.trim().split(roleSeparator, limit = 2)
-    if (parts.size != 2 || parts.any { it.isBlank() }) return this
-    return copy(employer = parts.first().trim(), title = parts.last().trim())
+    val (company, role) = splitLegacyRole(employer, title) ?: return this
+    return copy(employer = company, title = role)
 }
 
 @Entity(tableName = "employment")
@@ -31,7 +38,8 @@ data class Employment(
     val frequency: Frequency = Frequency.WEEKLY,
     val interval: Int = 1,
     val extras: Long = 0,
-    @androidx.room.ColumnInfo(defaultValue = "0") val estimated: Boolean = false
+    @androidx.room.ColumnInfo(defaultValue = "0") val estimated: Boolean = false,
+    val overtimeHours: String? = null
 ) {
     init {
         require(employer.isNotBlank() && title.isNotBlank())
@@ -39,6 +47,14 @@ data class Employment(
         require(end == null || (YearMonth.parse(end).year in 1..9999 && end >= start))
         require(listOf(salary, hourly ?: 0, allowance, extras).all { it >= 0 })
         require(interval > 0)
+        if (overtimeHours != null) {
+            require(overtimeHours.matches(Regex("[0-9]{1,4}([.][0-9]{1,2})?")) &&
+                overtimeHours.toBigDecimal() <= 8784.toBigDecimal()) { "Enter annual overtime hours with up to two decimal places." }
+            require(overtimeHours.toBigDecimal().signum() == 0 || (hourly ?: 0) > 0 ||
+                (hourly == null && weeklyHours != null && salary > 0)) {
+                "Enter a positive hourly rate or salary and contracted weekly hours for overtime."
+            }
+        }
         require(weeklyHours == null || weeklyHours.toBigDecimal().let { it.signum() > 0 && it <= 168.toBigDecimal() })
     }
 

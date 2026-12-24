@@ -7,7 +7,7 @@ import com.pj.ledger.data.local.LedgerDatabase
 internal class RecoveryRepository(private val db: LedgerDatabase) {
     private val dao = db.archiveDao()
 
-    private suspend fun snapshot() = Archive(2,
+    private suspend fun snapshot() = Archive(3,
         dao.jobs(),
         dao.payroll(),
         dao.leave(),

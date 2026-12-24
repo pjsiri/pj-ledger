@@ -2,7 +2,9 @@ package com.pj.ledger.ui.overview
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.atan2
 import androidx.compose.foundation.clickable
@@ -17,10 +19,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -28,7 +30,7 @@ import com.pj.ledger.LedgerApplication
 import com.pj.ledger.domain.calculator.*
 import com.pj.ledger.domain.model.Frequency
 import com.pj.ledger.ui.components.*
-import com.pj.ledger.ui.theme.Wine
+import com.pj.ledger.ui.theme.LocalLedgerColors
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -85,13 +87,14 @@ internal fun Dashboard(
         FilterChip(monthly, { monthly = true }, { Text("Monthly") })
         FilterChip(!monthly, { monthly = false }, { Text("Yearly") })
     }
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Wine, contentColor = Color.White) {
+    val ledgerColors = LocalLedgerColors.current
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = ledgerColors.hero, contentColor = ledgerColors.onHero) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Total net income", style = MaterialTheme.typography.titleMedium)
             if (income.net == null && !hidden) Text("Income setup incomplete", style = MaterialTheme.typography.headlineSmall)
             else Amount(income.net.amount(monthly), MaterialTheme.typography.displaySmall)
             Text(if (monthly) "Estimated monthly average · NZD" else "Estimated annual rate · NZD")
-            HorizontalDivider(color = Color.White.copy(alpha = 0.25f))
+            HorizontalDivider(color = ledgerColors.onHero.copy(alpha = 0.25f))
             Value("Confirmed non-taxable", income.confirmed.amount(monthly))
             when {
                 income.current == null -> Text("Add a current role in Income to estimate take-home pay.")
@@ -150,9 +153,10 @@ internal fun Dashboard(
             val jobs = income.employment.jobs
             if (jobs.isEmpty()) Text("Add employment history in Income.")
             else {
-                Text(if (monthly) "Regular gross · monthly average" else "Regular gross · annual rate")
-                EmploymentChart(jobs, gross = true, month = income.month, monthly = monthly)
-                Value("Current regular gross", income.current?.regularRate().amount(monthly))
+                Text(if (monthly) "Total comp · monthly average" else "Total comp · annual rate")
+                EmploymentChart(jobs, gross = true, month = income.month, monthly = monthly,
+                    grants = income.employment.grants, today = income.today)
+                Value("Current total comp", income.current?.totalCompensation(income.employment.grants, income.today).amount(monthly))
             }
         }
         Block("12-month outlook") { Outlook(months, fix, openIncome) }
@@ -201,8 +205,7 @@ private fun SpendingRing(plan: ExpensePlan, monthly: Boolean, fix: (List<Expense
     if (plan.total.missing > 0) Text("Missing amounts excluded", style = MaterialTheme.typography.bodySmall)
     val rows = plan.byCategory.entries.sortedByDescending { it.value.known.amount(monthly) }
     val scheme = MaterialTheme.colorScheme
-    val colors = listOf(scheme.primary, scheme.secondary, scheme.tertiary,
-        Color(0xFFC0698C), Color(0xFF64829F), Color(0xFF998257))
+    val colors = listOf(scheme.primary, scheme.secondary, scheme.tertiary) + LocalLedgerColors.current.chartExtras
     val shares = rows.map { it.value.known.percentageOf(plan.total.known) }
     val angles = rows.map { 360f * it.value.known.chartShare(plan.total.known) }
     val edges = angles.runningFold(0f, Float::plus)
@@ -212,19 +215,46 @@ private fun SpendingRing(plan: ExpensePlan, monthly: Boolean, fix: (List<Expense
         fix(plan.activeRows.filter { it.category == category }.sortedBy { it.cents != null })
     }
     if (angles.any { it > 0f }) {
+        fun sliceAt(position: Offset, width: Int, height: Int, minFraction: Float, maxFraction: Float): Int? {
+            val delta = position - Offset(width / 2f, height / 2f)
+            val radius = delta.getDistance()
+            if (radius < width * minFraction || radius > width * maxFraction) return null
+            val angle = (Math.toDegrees(atan2(delta.y, delta.x).toDouble()) + 450.0) % 360.0
+            return angles.indices.firstOrNull { angles[it] > 0f && angle < edges[it + 1] }
+        }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(188.dp).semantics {
-                contentDescription = "Spending breakdown. Select a category below to edit."
+                contentDescription = "Spending breakdown. Tap or drag around the ring to inspect categories."
+                stateDescription = if (active == null) "${rows.size} categories"
+                else "${rows[active].key}, ${shares[active]}%"
             }.pointerInput(rows, angles) {
-                detectTapGestures { tap ->
-                    val delta = tap - androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
-                    if (delta.getDistance() !in size.width * 0.29f..size.width * 0.5f) {
-                        selected = null
-                        return@detectTapGestures
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val initial = sliceAt(down.position, size.width, size.height, 0.24f, 0.54f)
+                    if (initial != null) {
+                        var current: Int = initial
+                        selected = rows[current].key
+                        down.consume()
+                        while (true) {
+                            val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                            if (change.id != down.id || change.isConsumed) break
+                            val hit = sliceAt(change.position, size.width, size.height, 0.15f, Float.POSITIVE_INFINITY)
+                            if (hit != null) current = hit
+                            selected = rows[current].key
+                            change.consume()
+                            if (!change.pressed) break
+                        }
+                    } else {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                            if (change.id != down.id || change.isConsumed) break
+                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                            if (!change.pressed) {
+                                selected = null
+                                break
+                            }
+                        }
                     }
-                    val angle = (Math.toDegrees(atan2(delta.y, delta.x).toDouble()) + 450.0) % 360.0
-                    val index = angles.indices.firstOrNull { angle < edges[it + 1] }
-                    selected = index?.let { rows[it].key }
                 }
             }) {
                 val inset = 18.dp.toPx()
@@ -233,17 +263,25 @@ private fun SpendingRing(plan: ExpensePlan, monthly: Boolean, fix: (List<Expense
                     if (angle > 0f) drawArc(
                         colors[i % colors.size].copy(alpha = if (active == null || active == i) 1f else 0.45f),
                         edges[i] - 90f + gap / 2, angle - gap, false,
-                        topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                        topLeft = Offset(inset, inset),
                         size = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2),
                         style = Stroke(if (active == i) 32.dp.toPx() else 23.dp.toPx())
                     )
                 }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.widthIn(max = 96.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Text(if (active == null) rows.size.toString() else "${shares[active]}%",
                     style = MaterialTheme.typography.titleLarge)
-                Text(if (active == null) (if (rows.size == 1) "category" else "categories") else "of costs",
-                    style = MaterialTheme.typography.labelMedium)
+                Text(
+                    if (active == null) (if (rows.size == 1) "category" else "categories")
+                    else rows[active].key,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
         if (active != null) {

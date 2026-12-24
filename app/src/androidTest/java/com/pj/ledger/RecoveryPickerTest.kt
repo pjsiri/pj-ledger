@@ -23,10 +23,27 @@ class RecoveryPickerTest {
             Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true)
         try {
             compose.waitUntil(10000) {
-                compose.onAllNodesWithText("More").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithText("More").fetchSemanticsNodes().isNotEmpty() ||
+                    compose.onAllNodesWithText("Skip setup").fetchSemanticsNodes().isNotEmpty()
+            }
+            if (compose.onAllNodesWithText("Skip setup").fetchSemanticsNodes().isNotEmpty()) {
+                compose.onNodeWithText("Skip setup").performClick()
+                compose.waitUntil(10000) { compose.onAllNodesWithText("More").fetchSemanticsNodes().isNotEmpty() }
             }
             compose.onNodeWithText("More").performClick()
             compose.onNodeWithText("Settings").performScrollTo().performClick()
+            fun expand(title: String) = compose.onNodeWithText(title).performScrollTo().performClick()
+            compose.onNodeWithText("Wipe financial records").assertDoesNotExist()
+            expand("Profile & setup")
+            compose.onNodeWithText("Edit name and setup").assertExists()
+            expand("Security")
+            compose.onNodeWithText("Edit name and setup").assertDoesNotExist()
+            compose.onNodeWithText("Super Admin").assertExists()
+            expand("Data tools")
+            compose.onNodeWithText("Super Admin").assertDoesNotExist()
+            compose.onNodeWithText("Wipe financial records").assertExists()
+            expand("Backup and recovery")
+            compose.onNodeWithText("Wipe financial records").assertDoesNotExist()
             repeat(2) { index ->
                 compose.onNodeWithText("Restore or import encrypted file").performScrollTo().performClick()
                 compose.onNodeWithText("Choose local file").performClick()

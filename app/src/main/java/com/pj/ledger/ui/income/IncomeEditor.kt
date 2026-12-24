@@ -11,6 +11,9 @@ import java.time.LocalDate
 import java.util.UUID
 
 internal val validationMessages = setOf(
+    "Choose an earned date within this employment period.",
+    "Enter annual overtime hours with up to two decimal places.",
+    "Enter a positive hourly rate or salary and contracted weekly hours for overtime.",
     "Enter a non-negative NZD amount with up to 12 digits and two decimal places.",
     "Employment months overlap another record.", "Choose a later month within the previous role.",
     "Earned and paid dates cannot be in the future.", "Check dates, days taken and cash-out details.",
@@ -58,10 +61,11 @@ class IncomeEditor(val title: String, val help: String = "") {
         fun job(old: Employment? = null, change: Boolean = false) = IncomeEditor(
             if (change) "New compensation" else if (old == null) "Add employment" else "Edit employment",
             if (change) "The previous record will end the month before this change. Enter a later start month."
-            else "Months are inclusive. Use New compensation for raises. Salary and extras are annual rates."
+            else "Months are inclusive. Use Add employment → New compensation for raises. Overtime uses hourly pay or annual salary ÷ 52 ÷ contracted weekly hours. Record paid cash-outs in Days in lieu."
         ).apply {
-            val employer = field("Employer", old?.employer.orEmpty())
-            val role = field("Job title", old?.title.orEmpty())
+            val normalized = old?.withRoleFields()
+            val employer = field("Employer", normalized?.employer.orEmpty())
+            val role = field("Job title", normalized?.title?.takeUnless { it.isPlaceholderTitle() }.orEmpty())
             val start = field("Start month (YYYY-MM)", if (change) "" else old?.start.orEmpty())
             val end = field("End month (optional YYYY-MM)", old?.end.orEmpty())
             val salary = money("Annual base salary", old?.salary)
@@ -69,18 +73,21 @@ class IncomeEditor(val title: String, val help: String = "") {
                 if (old?.estimated == true && !change) "Estimated" else "Recorded")
             val hourly = money("Hourly rate (optional)", old?.hourly)
             val hours = field("Contracted weekly hours (optional)", old?.weeklyHours.orEmpty(), KeyboardType.Decimal)
+            val overtime = field("Annual overtime hours · 1.5× (optional)",
+                if (change) "" else old?.overtimeHours.orEmpty(), KeyboardType.Decimal)
             val onCall = money("On-call per payment", old?.allowance ?: 0)
             val unit = frequency(old?.frequency)
             val interval = number("Every N periods", old?.interval ?: 1)
-            val extras = money("Other annual taxable pay (exclude leave)", old?.extras ?: 0)
+            val extras = money("Other annual taxable pay (exclude leave and overtime)", old?.extras ?: 0)
             save = { jobs, _ ->
                 val record = Employment(
                     if (old == null || change) id() else old.id, employer.text.trim(), role.text.trim(),
                     start.text.trim(), end.value(), requireNotNull(salary.cents()), hourly.cents(),
                     hours.value()?.also { require(it.matches(Regex("[0-9]{1,3}([.][0-9]+)?"))) },
                     requireNotNull(onCall.cents()), Frequency.valueOf(unit.text),
-                    interval.count(), requireNotNull(extras.cents()), precision.text == "Estimated"
+                    interval.count(), requireNotNull(extras.cents()), precision.text == "Estimated", overtime.value()
                 )
+                record.totalCompensation(emptyList(), aucklandToday()).yearlyCents()
                 jobs.save(record, if (change) old?.id else null)
             }
             if (old != null && !change) remove = { jobs, _ -> jobs.delete(old) }
@@ -127,10 +134,11 @@ class IncomeEditor(val title: String, val help: String = "") {
             }
         }
 
-        fun grant(old: LeaveGrant? = null) = IncomeEditor("Days in lieu",
+        fun grant(old: LeaveGrant? = null, role: Employment? = null) = IncomeEditor("Days in lieu",
+            (role?.let { it.employer + " · " + it.title + " (" + it.start + " – " + (it.end ?: "present") + "). " } ?: "") +
             "Enter whole days. Only record approved, paid cash-outs. For separate payments split the original days across entries without duplicating them.").apply {
             val reason = field("Source or reason", old?.reason.orEmpty())
-            val earned = field("Earned (YYYY-MM-DD)", old?.earned.orEmpty())
+            val earned = field("Earned (YYYY-MM-DD)", old?.earned ?: aucklandToday().takeIf { role?.active(it.toString().take(7)) == true }?.toString().orEmpty())
             val days = number("Days earned", old?.days ?: 1)
             val status = choice("Status", listOf("Pending","Approved"), if (old?.approved == true) "Approved" else "Pending")
             val taken = number("Days taken", old?.taken ?: 0)
@@ -144,7 +152,7 @@ class IncomeEditor(val title: String, val help: String = "") {
                 } catch (_: IllegalArgumentException) {
                     throw IllegalArgumentException("Check dates, days taken and cash-out details.")
                 }
-                jobs.save(entry)
+                jobs.save(entry, role?.id)
             }
             if (old != null) remove = { jobs, _ -> jobs.delete(old) }
         }

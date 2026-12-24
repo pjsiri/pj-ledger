@@ -23,14 +23,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pj.ledger.R
-import com.pj.ledger.ui.theme.Rose
-import com.pj.ledger.ui.theme.Wine
+import com.pj.ledger.ui.theme.LocalLedgerColors
 
 @Composable
 internal fun LedgerMark(size: Dp) {
+    val ledgerColors = LocalLedgerColors.current
     val shape = RoundedCornerShape(29)
-    Box(Modifier.size(size).background(Wine, shape)
-        .border(1.dp, Rose.copy(alpha = 0.32f), shape), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).background(ledgerColors.hero, shape)
+        .border(1.dp, ledgerColors.brandBorder.copy(alpha = 0.32f), shape), contentAlignment = Alignment.Center) {
         Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null,
             modifier = Modifier.fillMaxSize().scale(1.38f))
     }

@@ -4,7 +4,9 @@ In More → Settings, enable app lock after setting up an Android screen lock. I
 
 ## Schedules and history
 
-Version 1.7 writes archive payload version 2 inside the existing encrypted envelope. It includes the first deposit date and decision history. Version 1 restores with unscheduled goals and empty history. Only a full restore can replace deposit history. A profile import cannot post transactions or arm a schedule. Restoring older balances also rolls back later receipts, so check the next due dates before confirming. Keep a current backup before replacing data.
+Version 1.10 writes archive payload version 3 inside the existing encrypted envelope. Employment records add optional annual overtime hours as a decimal string. Versions 1 and 2 restore with overtime unset. Days in lieu cash-outs continue to use paid leave records. Use version 1.10 or newer to read a version 3 backup.
+
+Version 1.7 introduced archive payload version 2. It includes the first deposit date and decision history. Version 1 restores with unscheduled goals and empty history. Only a full restore can replace deposit history. A profile import cannot post transactions or arm a schedule. Restoring older balances also rolls back later receipts, so check the next due dates before confirming. Keep a current backup before replacing data.
 
 ## Back up
 
@@ -19,7 +21,7 @@ CSV is an optional unencrypted per-section export. Keep it local and out of Git.
 
 Choose **Restore or import encrypted file** and enter the file password. Compare all section counts and estimated income before confirming replacement. This replaces all 14 Room tables, including historical snapshots and deposit receipts. Back up the destination first. A stale preview requires reopening the file. Checks and all writes run before commit. Device preferences and authentication remain local. Re-enable lock on a replacement phone.
 
-Files use Nimbus compact JWE with PBES2-HS512+A256KW, 220,000 iterations, a 16-byte salt and A256GCM. The authenticated content type distinguishes application/pj-ledger-v1+json and application/pj-profile-v1+json. The encrypted file limit is 8 MiB. The complete backup payload has version 1 and all collections in Archive.kt. Never reinterpret an older file silently.
+Files use Nimbus compact JWE with PBES2-HS512+A256KW, 220,000 iterations, a 16-byte salt and A256GCM. The authenticated content type distinguishes application/pj-ledger-v1+json and application/pj-profile-v1+json. The encrypted file limit is 8 MiB. The complete backup payload uses version 3 (reading versions 1–3) with all collections in Archive.kt. Never reinterpret an older file silently.
 
 ## Profile corrections and starting over (1.2)
 

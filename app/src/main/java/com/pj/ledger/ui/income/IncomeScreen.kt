@@ -1,8 +1,6 @@
 package com.pj.ledger.ui.income
 
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -10,12 +8,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import kotlin.math.abs
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pj.ledger.LedgerApplication
@@ -46,39 +41,11 @@ fun IncomeScreen() {
             FilterChip(tab == i, { tab = i }, { Text(label) })
         }
     }
-    Column(
-        Modifier.fillMaxWidth().pointerInput(Unit) {
-            val threshold = 56.dp.toPx()
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                var dx = 0f
-                var dy = 0f
-                var draggedByChild = false
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Final)
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    val delta = change.position - change.previousPosition
-                    dx += delta.x
-                    dy += delta.y
-                    val moved = abs(dx) > viewConfiguration.touchSlop || abs(dy) > viewConfiguration.touchSlop
-                    if (moved && change.pressed && change.isConsumed) draggedByChild = true
-                    if (!change.pressed) {
-                        if (!draggedByChild && abs(dx) > threshold && abs(dx) > abs(dy) * 1.5f) {
-                            val next = if (dx < 0) tab + 1 else tab - 1
-                            if (next in 0..3) tab = next
-                        }
-                        break
-                    }
-                }
-            }
-        }
-    ) {
-        when (tab) {
-            0 -> Pay(state, model::open)
-            1 -> History(state, model::open)
-            2 -> Other(state, model::open)
-            3 -> Leave(state, model::open)
-        }
+    when (tab) {
+        0 -> Pay(state, model::open)
+        1 -> History(state, model::open)
+        2 -> Other(state, model::open)
+        3 -> Leave(state, model::open)
     }
     if (!hidden) form?.let { draft ->
         key(draft) { EditorDialog(draft, { model.editor.value = null }) { model.submit(draft, it) } }

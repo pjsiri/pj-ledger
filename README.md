@@ -64,6 +64,17 @@ This app is distributed privately as a signed APK — not via Google Play:
 3. Confirm a fictional encrypted backup restores cleanly onto an isolated installation before relying on it.
 4. Keep `app/schemas/` checked into Git and never enable destructive migrations in production.
 
+## Android Developer Verification Registration
+
+The private release is registered for Android Developer Verification through the **free-of-charge limited-distribution Android Developer Console account** (December 2026):
+
+- **Registered package:** `com.pj.ledger`
+- **Release certificate SHA-256 fingerprint:** `298331841c1149e5d4acaf8fd8f20cbd0d3004b556b958e87200531f5828cef8` (public certificate metadata; the private release key and credentials remain outside Git)
+- **Authorised device:** the owner’s Samsung Galaxy S26+ was added and confirmed via QR code. Device identifiers stay only in the console, not in this repository.
+- The limited-distribution account allows up to 50 authorised devices. Additional certified devices must be added in Android Developer Console before installing registered packages on them.
+- No separate identity verification was required for this limited-distribution setup at registration time.
+- Future releases must keep application ID `com.pj.ledger` and the same release signing key/fingerprint unless the Android Developer Console registration is updated first. Normal version updates do not require re-registration.
+
 See [RECOVERY.md](RECOVERY.md) for backup, restore, and profile-import details, [ROADMAP.md](ROADMAP.md) for phase history and release checks, and [AGENTS.md](AGENTS.md) for engineering invariants.
 
 ## Note on Payroll Rules

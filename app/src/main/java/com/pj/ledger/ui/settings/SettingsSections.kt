@@ -36,7 +36,6 @@ internal fun SettingsSections(
     photo: (Boolean) -> Unit,
     enable: () -> Unit,
     disable: () -> Unit,
-    lock: () -> Unit,
     admin: () -> Unit
 ) {
     var open by rememberSaveable { mutableStateOf<Section?>(null) }
@@ -57,7 +56,8 @@ internal fun SettingsSections(
                 else -> settings.displayName.ifBlank { "Name, photo and ledger setup" }
             }
             Section.Security -> (if (settings.lock) "Lock on" else "Lock off") + " · " + capture
-            Section.Backup -> settings.lastBackup?.let { "Last verified · " + it } ?: "No verified backup on this phone"
+            Section.Backup -> (recovery.lastBackup ?: settings.lastBackup)?.let { "Last verified · " + it }
+                ?: "No verified backup on this phone"
             Section.Tools -> "CSV export, profile encryption and reset"
         }
         val accent = when (section) {
@@ -101,12 +101,12 @@ internal fun SettingsSections(
                                 Text("Lock when you leave or after five minutes idle. Use biometrics or your phone’s screen lock.",
                                     style = MaterialTheme.typography.bodyMedium, color = muted)
                                 if (settings.lock) {
-                                    Button(lock, Modifier.fillMaxWidth()) { Text("Lock now") }
-                                    TextButton(disable) { Text("Disable lock") }
+                                    TextButton(disable, Modifier.fillMaxWidth()) { Text("Disable lock") }
                                 } else Button(enable, Modifier.fillMaxWidth()) { Text("Enable app lock") }
                                 OutlinedButton(admin, Modifier.fillMaxWidth()) { Text("Super Admin") }
                             }
-                            Section.Backup, Section.Tools -> RecoverySettings(recovery, settings.hidden, section == Section.Tools)
+                            Section.Backup, Section.Tools -> RecoverySettings(recovery,
+                                recovery.lastBackup ?: settings.lastBackup, settings.hidden, section == Section.Tools)
                         }
                     }
                 }

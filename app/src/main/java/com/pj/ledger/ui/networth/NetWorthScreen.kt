@@ -155,7 +155,7 @@ private fun History(records: WorthRecords, model: WorthViewModel) {
         Button({ confirming = true }, enabled = !model.busy && !saved && records.current.net != null) {
             Text(if (saved) "Saved · $month" else "Save snapshot · $month")
         }
-        if (history.size >= 2) Trend(history)
+        if (history.isNotEmpty()) Trend(history)
     }
     for (i in history.indices.reversed()) {
         val row = history[i]
@@ -182,14 +182,17 @@ private fun Trend(rows: List<WorthSnapshot>) {
     val axis = MaterialTheme.colorScheme.outlineVariant
     val first = YearMonth.parse(rows.first().month)
     val months = rows.map { ChronoUnit.MONTHS.between(first, YearMonth.parse(it.month)) }
+    val lastMonth = months.last()
     val low = rows.minOf { it.net() }.toBigInteger()
     val range = rows.maxOf { it.net() }.toBigInteger() - low
     val description = rows.joinToString { it.month + " " + formatNzd(it.net()) }
+    Text("Net worth trend", style = MaterialTheme.typography.titleSmall)
     Canvas(Modifier.fillMaxWidth().height(148.dp).padding(8.dp).semantics { contentDescription = description }) {
         val points = rows.mapIndexed { i, row ->
             val part = if (range.signum() == 0) 0.5f else
                 ((row.net().toBigInteger() - low).toDouble() / range.toDouble()).toFloat()
-            Offset(size.width * months[i] / months.last(), size.height * (1f - part))
+            val x = if (lastMonth == 0L) 0.5f else months[i].toFloat() / lastMonth.toFloat()
+            Offset(size.width * x, size.height * (1f - part))
         }
         drawLine(axis, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
         points.zipWithNext().forEach { (a, b) -> drawLine(color, a, b, 3.dp.toPx()) }
@@ -197,6 +200,8 @@ private fun Trend(rows: List<WorthSnapshot>) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(rows.first().month)
-        Text(rows.last().month)
+        if (rows.size > 1) Text(rows.last().month)
     }
+    if (rows.size == 1) Text("Save another monthly snapshot to see your trend.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

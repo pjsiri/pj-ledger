@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 @Composable
-internal fun RecoverySettings(model: RecoveryViewModel, hidden: Boolean, tools: Boolean) {
+internal fun RecoverySettings(model: RecoveryViewModel, last: String?, hidden: Boolean, tools: Boolean) {
     if (hidden) {
         Text("Show amounts to manage financial files.")
     } else if (tools) {
@@ -38,6 +38,7 @@ internal fun RecoverySettings(model: RecoveryViewModel, hidden: Boolean, tools: 
             Text("Wipe financial records", color = MaterialTheme.colorScheme.error)
         }
     } else {
+        Text("Last verified backup · " + (last ?: "None on this phone"))
         Button({ model.begin(Task.BACKUP) }, Modifier.fillMaxWidth()) { Text("Create encrypted backup") }
         OutlinedButton({ model.begin(Task.OPEN) }, Modifier.fillMaxWidth()) { Text("Restore or import encrypted file") }
         Text("Save locally. Keep a second encrypted copy off your phone and store its password separately.",

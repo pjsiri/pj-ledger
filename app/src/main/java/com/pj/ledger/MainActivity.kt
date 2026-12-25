@@ -184,7 +184,6 @@ class MainActivity : FragmentActivity() {
                             photo = ::editPhoto,
                             enable = { authenticate(Request.ENABLE) },
                             disable = { lockSession(); model.setLock(false) },
-                            lock = ::lockSession,
                             admin = { authenticate(Request.ADMIN) }
                         )
                     }

@@ -31,7 +31,10 @@ internal class RecoveryViewModel(private val app: LedgerApplication) : ViewModel
     var output by mutableStateOf<String?>(null)
         private set
     var section by mutableStateOf("expenses")
+    var lastBackup by mutableStateOf<String?>(null)
+        private set
     private var payload: ByteArray? = null
+    private var payloadAction: Task? = null
     private var corrected: ByteArray? = null
 
     fun saveProfile(accepted: Map<String, Set<String>>) {
@@ -92,6 +95,7 @@ internal class RecoveryViewModel(private val app: LedgerApplication) : ViewModel
         corrected = null
         payload?.fill(0)
         payload = null
+        payloadAction = null
         source = null
         review = null
         task = null
@@ -124,17 +128,19 @@ internal class RecoveryViewModel(private val app: LedgerApplication) : ViewModel
             source = uri
             return
         }
+        val action = payloadAction ?: return
         val bytes = requireNotNull(payload)
         work("Export could not be verified. Keep your previous backup and retry with a new local file.") {
             try {
                 require(uri != source)
                 withContext(Dispatchers.IO) { resolver.writeVerified(uri, bytes) }
-                if (task == Task.BACKUP) {
+                if (action == Task.BACKUP) {
                     val stamp = ZonedDateTime.now(ZoneId.of("Pacific/Auckland"))
                         .format(DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm"))
                     app.displayPreferences.backedUp(stamp)
+                    lastBackup = stamp
                 }
-                message = if (task == Task.CSV) "Plaintext CSV saved." else "Encrypted file saved and verified."
+                message = if (action == Task.CSV) "Plaintext CSV saved." else "Encrypted file saved and verified."
             } finally {
                 clear()
             }
@@ -194,6 +200,7 @@ internal class RecoveryViewModel(private val app: LedgerApplication) : ViewModel
             if (result is Review) review = result
             else {
                 payload = result as ByteArray
+                payloadAction = action
                 output = when (action) {
                     Task.SEAL -> if (corrected == null) "initial-data.json.enc" else "PJ-Ledger-reviewed-${System.currentTimeMillis()}.json.enc"
                     Task.CSV -> "$table.csv"

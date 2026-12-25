@@ -156,6 +156,13 @@ private fun ComparisonCard(pair: Comparison, monthly: Boolean, summary: Boolean)
             HorizontalDivider()
             SideBySide("Current", "With changes")
             Metric("Net savings", a.flow.savings.amount(), b.flow.savings.amount())
+            val leftRate = a.flow.savingsRate
+            val rightRate = b.flow.savingsRate
+            Text("Savings rate", style = MaterialTheme.typography.labelLarge)
+            SideBySide(leftRate?.let { "$it%" } ?: "—", rightRate?.let { "$it%" } ?: "—")
+            if (leftRate != null && rightRate != null && leftRate != rightRate) {
+                Text("Δ ${rightRate - leftRate} percentage points")
+            }
             Metric("Unallocated cash", a.flow.unallocated.amount(), b.flow.unallocated.amount())
             if (!summary) {
                 if (b.flow.spending == null) Text("Complete missing costs in Expenses to see savings.")
@@ -168,11 +175,6 @@ private fun ComparisonCard(pair: Comparison, monthly: Boolean, summary: Boolean)
                 Metric("Take-home", a.flow.income.pay?.takeHome.annual(), b.flow.income.pay?.takeHome.annual())
                 Metric("Non-taxable", a.flow.income.confirmed.amount(), b.flow.income.confirmed.amount())
                 Metric("Expenses", a.flow.spending.amount(), b.flow.spending.amount(), lower = true)
-                val left = a.flow.savingsRate
-                val right = b.flow.savingsRate
-                Text("Savings rate", style = MaterialTheme.typography.labelLarge)
-                SideBySide(left?.let { "$it%" } ?: "—", right?.let { "$it%" } ?: "—")
-                if (left != null && right != null) Text("Δ ${right - left} percentage points")
                 Metric("Investments", a.flow.investments.amount(), b.flow.investments.amount())
                 HorizontalDivider()
                 Text("Balances and payoff dates", style = MaterialTheme.typography.titleMedium)

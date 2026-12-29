@@ -115,6 +115,14 @@ Version 1.12 (14) adds horizontal debt chart scrubbing and removes the redundant
 
 Version 1.13 (15) keeps the theme selector visible and groups Settings into Profile & setup, Security, Backup and recovery, and Data tools. Open one section at a time. Reset is separated from ordinary backup and restore.
 
+### 11.7 · Dashboard typography and visual polish
+
+- Overview opens the cumulative outlook from projected savings. The grouped details retain missing-cost and bill-date warnings. Net Worth groups asset rows and labels pending ownership.
+- The Pay period applies to net income, employment take-home and confirmed non-taxable income. Fortnightly averages use the same exact annual rate and final HALF_EVEN rounding over 26 periods. Non-taxable proposals stay separate. DIL distinguishes available leave, cash-out eligibility and hypothetical projections.
+- The currency axis follows the selected Career measure and period. Role spacing and employment gaps still follow recorded months. Read-only dates use day, abbreviated month and year or month and year for monthly records.
+
+- Windows build passed with 66 unit tests and 50 API 37 emulator tests. Lint reported 20 warnings and no errors. Reviewed fictional records in dark mode and checked the main dashboards in light mode with 130% font scaling. Physical Samsung verification remains open.
+
 ### 11.6 · Compact dashboards and screenshot controls
 
 - Summary cards open in place. Overview uses a shared goals list, period menu, career sparkline and expandable planning details. Expenses groups recurring payments in expandable rows. Spending charts use the same category order and palette. Pausing, editing, reviewing due deposits and inspecting history remain explicit actions.

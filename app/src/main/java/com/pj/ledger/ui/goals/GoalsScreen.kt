@@ -97,13 +97,13 @@ fun GoalsScreen(summary: Boolean = false, investmentsOnly: Boolean = false, open
             val due = goal.nextDeposit(last)
             if (index > 0) HorizontalDivider()
             key(goal.id) {
-                Disclosure(goal.name, (row.balance?.let(::formatNzd) ?: "Unknown") + " of " + formatNzd(goal.target) +
+                Disclosure(goal.name, (row.balance?.let(::formatNzd) ?: "Unknown") + " / " + formatNzd(goal.target) +
                     (if (row.asset?.estimated == true) " · estimated" else "") +
                     (if (due != null && due <= today) " · deposit due" else ""),
                     trailing = { row.percent?.let { Text("$it%") } }) {
                     row.remaining?.let { Text(if (it == 0L) "Reached" else formatNzd(it) + " remaining") }
-                    if (!summary) goal.targetDay?.let { Text("Target date · " + LocalDate.ofEpochDay(it)) }
-                    if (row.remaining != 0L) Text("Estimated completion · " + (row.completion ?: "Unavailable"))
+                    if (!summary) goal.targetDay?.let { Text("Target date · " + LocalDate.ofEpochDay(it).displayDate()) }
+                    if (row.remaining != 0L) Text("Estimated completion · " + (row.completion?.displayDate() ?: "Unavailable"))
                     if (goal.assetId != null) Text(row.asset?.name ?: "Linked asset outside current net worth")
                     val portfolio = !investmentsOnly && goal.isPortfolio(worth)
                     if (portfolio) TextButton(openInvestments) { Text("View investments ›") }
@@ -115,7 +115,7 @@ fun GoalsScreen(summary: Boolean = false, investmentsOnly: Boolean = false, open
                         }
                     }
                     if (due != null && (!summary || due <= today)) {
-                        Text((if (due < today) "Overdue" else "Next deposit") + " · $due · " + formatNzd(goal.contribution))
+                        Text((if (due < today) "Overdue" else "Next deposit") + " · ${due.displayDate()} · " + formatNzd(goal.contribution))
                         if (due <= today) {
                             TextButton({ pending = PendingDeposit(goal, due, row.balance, row.asset?.name) }) { Text("Review deposit") }
                         }
@@ -131,7 +131,7 @@ fun GoalsScreen(summary: Boolean = false, investmentsOnly: Boolean = false, open
                 row.percent?.let { pct ->
                     LinearProgressIndicator(progress = { (pct.toFloat()/100).coerceIn(0f,1f) },
                         modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant)
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant, drawStopIndicator = {})
                 }
             }
         }

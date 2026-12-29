@@ -69,105 +69,126 @@ internal fun EmploymentChart(jobs: List<Employment>, gross: Boolean, month: Stri
 
     val haptics = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(190.dp).padding(horizontal = 12.dp, vertical = 6.dp)
-            .semantics { contentDescription = "Employment history. Use Previous or Next to inspect each pay change." }
-            .pointerInput(rows, amounts, month) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    val points = rows.indices.map { point(it, size.width.toFloat(), size.height.toFloat()) }
-                    fun nearest(p: Offset) = points.indices.minBy { (points[it] - p).getDistanceSquared() }
-                    val start = nearest(down.position)
-                    val grabbed = (points[start] - down.position).getDistance() <= 26.dp.toPx()
-                    var lastHaptic = active
-                    var tracking = grabbed
-                    if (grabbed) {
-                        if (start != lastHaptic) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            lastHaptic = start
-                        }
-                        selected = rows[start].id
-                        down.consume()
-                    }
-                    try {
-                        while (true) {
-                            val change = awaitPointerEvent().changes.singleOrNull() ?: break
-                            if (change.id != down.id || change.isConsumed) break
-                            val delta = change.position - down.position
-                            if (!tracking && delta.getDistance() > viewConfiguration.touchSlop) {
-                                if (kotlin.math.abs(delta.y) > kotlin.math.abs(delta.x)) break
-                                tracking = true
-                            }
-                            if (!change.pressed) {
-                                val hit = if (tracking && cursor != null)
-                                    chartPosition(points, change.position, grabbed).second else start
-                                selected = rows[hit].id
-                                change.consume()
-                                break
-                            }
-                            if (tracking) {
-                                change.consume()
-                                val hit = chartPosition(points, change.position, grabbed)
-                                cursor = hit.first
-                                if (hit.second != lastHaptic) {
+        Row(Modifier.fillMaxWidth()) {
+            val ticks = when {
+                span == 0L -> listOf(minimum)
+                span < 2L -> listOf(amounts.max(), minimum)
+                else -> listOf(amounts.max(), minimum + span / 2, minimum)
+            }
+            val labels = ticks.map { cents ->
+                if (cents >= 100000 && span >= 100000)
+                    "$" + java.math.BigDecimal.valueOf(cents, 5).setScale(1, java.math.RoundingMode.HALF_EVEN)
+                        .stripTrailingZeros().toPlainString() + "k"
+                else formatNzd(cents)
+            }
+            Column(Modifier.height(190.dp).padding(vertical = 16.dp),
+                horizontalAlignment = androidx.compose.ui.Alignment.End,
+                verticalArrangement = if (span == 0L) Arrangement.Center else Arrangement.SpaceBetween) {
+                labels.forEach { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            Column(Modifier.weight(1f)) {
+                Canvas(Modifier.fillMaxWidth().height(190.dp).padding(horizontal = 12.dp, vertical = 6.dp)
+                    .semantics { contentDescription = "Employment history. Use Previous or Next to inspect each pay change." }
+                    .pointerInput(rows, amounts, month) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            val points = rows.indices.map { point(it, size.width.toFloat(), size.height.toFloat()) }
+                            fun nearest(p: Offset) = points.indices.minBy { (points[it] - p).getDistanceSquared() }
+                            val start = nearest(down.position)
+                            val grabbed = (points[start] - down.position).getDistance() <= 26.dp.toPx()
+                            var lastHaptic = active
+                            var tracking = grabbed
+                            if (grabbed) {
+                                if (start != lastHaptic) {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    lastHaptic = hit.second
+                                    lastHaptic = start
                                 }
-                                selected = rows[hit.second].id
+                                selected = rows[start].id
+                                down.consume()
+                            }
+                            try {
+                                while (true) {
+                                    val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                                    if (change.id != down.id || change.isConsumed) break
+                                    val delta = change.position - down.position
+                                    if (!tracking && delta.getDistance() > viewConfiguration.touchSlop) {
+                                        if (kotlin.math.abs(delta.y) > kotlin.math.abs(delta.x)) break
+                                        tracking = true
+                                    }
+                                    if (!change.pressed) {
+                                        val hit = if (tracking && cursor != null)
+                                            chartPosition(points, change.position, grabbed).second else start
+                                        selected = rows[hit].id
+                                        change.consume()
+                                        break
+                                    }
+                                    if (tracking) {
+                                        change.consume()
+                                        val hit = chartPosition(points, change.position, grabbed)
+                                        cursor = hit.first
+                                        if (hit.second != lastHaptic) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            lastHaptic = hit.second
+                                        }
+                                        selected = rows[hit.second].id
+                                    }
+                                }
+                            } finally {
+                                cursor = null
                             }
                         }
-                    } finally {
-                        cursor = null
+                    }) {
+                    val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+                    val points = rows.indices.map { point(it, size.width, size.height) }
+                    for (level in 0..4) {
+                        val top = size.height * (0.1f + level * 0.2f)
+                        drawLine(grid.copy(alpha = 0.65f), Offset(0f, top), Offset(size.width, top),
+                            1.dp.toPx(), pathEffect = dash)
                     }
+                    val fill = Brush.verticalGradient(listOf(primary.copy(alpha = 0.18f), primary.copy(alpha = 0f)))
+                    for (i in 1..points.lastIndex) {
+                        val a = points[i - 1]
+                        val b = points[i]
+                        if (i in gaps) {
+                            drawLine(primary.copy(alpha = 0.45f), a, b, 2.dp.toPx(), pathEffect = dash)
+                        } else {
+                            drawPath(Path().apply {
+                                moveTo(a.x, size.height)
+                                lineTo(a.x, a.y)
+                                lineTo(b.x, b.y)
+                                lineTo(b.x, size.height)
+                                close()
+                            }, fill)
+                            drawLine(primary, a, b, 3.dp.toPx(), cap = StrokeCap.Round)
+                        }
+                    }
+                    points.forEachIndexed { i, p ->
+                        drawCircle(surface, 5.dp.toPx(), p)
+                        drawCircle(primary, 4.dp.toPx(), p, style = Stroke(2.dp.toPx(),
+                            pathEffect = if (rows[i].estimated) dash else null))
+                    }
+                    val marker = cursor ?: point(active, size.width, size.height)
+                    drawLine(accent, marker, Offset(marker.x, size.height), 1.dp.toPx())
+                    drawCircle(accent.copy(alpha = 0.22f), 10.dp.toPx(), marker)
+                    drawCircle(surface, 7.dp.toPx(), marker)
+                    drawCircle(accent, 5.dp.toPx(), marker)
                 }
-            }) {
-            val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
-            val points = rows.indices.map { point(it, size.width, size.height) }
-            for (level in 0..4) {
-                val top = size.height * (0.1f + level * 0.2f)
-                drawLine(grid.copy(alpha = 0.65f), Offset(0f, top), Offset(size.width, top),
-                    1.dp.toPx(), pathEffect = dash)
-            }
-            val fill = Brush.verticalGradient(listOf(primary.copy(alpha = 0.18f), primary.copy(alpha = 0f)))
-            for (i in 1..points.lastIndex) {
-                val a = points[i - 1]
-                val b = points[i]
-                if (i in gaps) {
-                    drawLine(primary.copy(alpha = 0.45f), a, b, 2.dp.toPx(), pathEffect = dash)
-                } else {
-                    drawPath(Path().apply {
-                        moveTo(a.x, size.height)
-                        lineTo(a.x, a.y)
-                        lineTo(b.x, b.y)
-                        lineTo(b.x, size.height)
-                        close()
-                    }, fill)
-                    drawLine(primary, a, b, 3.dp.toPx(), cap = StrokeCap.Round)
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(label(rows.first().start), style = MaterialTheme.typography.labelMedium)
+                    if (rows.size > 1) Text(label(end), style = MaterialTheme.typography.labelMedium)
                 }
             }
-            points.forEachIndexed { i, p ->
-                drawCircle(surface, 5.dp.toPx(), p)
-                drawCircle(primary, 4.dp.toPx(), p, style = Stroke(2.dp.toPx(),
-                    pathEffect = if (rows[i].estimated) dash else null))
-            }
-            val marker = cursor ?: point(active, size.width, size.height)
-            drawLine(accent, marker, Offset(marker.x, size.height), 1.dp.toPx())
-            drawCircle(accent.copy(alpha = 0.22f), 10.dp.toPx(), marker)
-            drawCircle(surface, 7.dp.toPx(), marker)
-            drawCircle(accent, 5.dp.toPx(), marker)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label(rows.first().start))
-            if (rows.size > 1) Text(label(end))
-        }
-        Text(job.employer, style = MaterialTheme.typography.titleMedium)
-        if (!job.title.isPlaceholderTitle()) Text(job.title, style = MaterialTheme.typography.bodyMedium)
+        HorizontalDivider()
         Text(label(job.start) + " – " + (job.end?.let(::label) ?: "Present") +
-            if (job.estimated) " · Estimated annualised pay" else " · Recorded")
+            if (job.estimated) " · Estimated annualised pay" else " · Recorded",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(job.employer, style = MaterialTheme.typography.titleSmall)
+        if (!job.title.isPlaceholderTitle()) Text(job.title, style = MaterialTheme.typography.bodyMedium)
         Amount(amounts[active], MaterialTheme.typography.headlineSmall)
         val other = if (gross) AnnualRate.of(job.salary, Frequency.YEARLY) else job.totalCompensation(grants, today)
         val otherAmount = if (monthly) other.monthlyCents() else other.yearlyCents()
         if (otherAmount != amounts[active]) LedgerMetric(if (gross) "Base salary" else "Total compensation", otherAmount)
-        else if (gross) Text("Base salary equals total compensation")
         val components = buildList {
             add("Base salary")
             if (gross) {
@@ -177,11 +198,12 @@ internal fun EmploymentChart(jobs: List<Employment>, gross: Boolean, month: Stri
                 if (job.extras > 0) add("other taxable pay")
             }
         }
-        Text((if (monthly) "Monthly average" else "Annual rate") + " · " + components.joinToString(" + "))
+        Text((if (monthly) "Monthly average" else "Annual rate") + " · " + components.joinToString(" + "), style = MaterialTheme.typography.bodySmall)
         if (active > 0) {
-            growth(amounts[active], amounts[active - 1])?.let { Text("$it vs previous record") }
+            val change = growth(amounts[active], amounts[active - 1])?.let { " ($it)" }.orEmpty()
             val delta = amounts[active] - amounts[active - 1]
-            Text((if (delta > 0) "+" else "") + formatNzd(delta) + " from previous role",
+            Text((if (delta > 0) "+" else "") + formatNzd(delta) + change + " vs previous record" +
+                if (job.estimated || rows[active - 1].estimated) " · estimated" else "",
                 style = MaterialTheme.typography.labelLarge,
                 color = if (delta < 0) MaterialTheme.colorScheme.error else accent)
         }

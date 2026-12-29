@@ -90,8 +90,8 @@ private fun ScenarioReview.description(): String {
             val amount = requireNotNull(row.value)
             val balance = requireNotNull(asset?.cents)
             val principal = requireNotNull(debt).balance
-            "Record an actual KiwiSaver withdrawal from " + asset?.name + "\n" + change(balance, balance - amount) +
-                "\nInclude proposed " + debt?.name + " in expenses and reduce borrowing\n" + change(principal, principal - amount)
+            "Record an actual KiwiSaver withdrawal from " + asset.name + "\n" + change(balance, balance - amount) +
+                "\nInclude proposed " + debt.name + " in expenses and reduce borrowing\n" + change(principal, principal - amount)
         }
     }
 }

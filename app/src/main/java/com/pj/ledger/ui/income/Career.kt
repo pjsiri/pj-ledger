@@ -54,21 +54,21 @@ internal fun CareerStats(state: IncomeState) {
     val now = totals.last()
     val raises = totals.zipWithNext { a,b -> b-a }.withIndex().filter { it.value > 0 }
     val since = growth(now, totals.first())
-    DetailCard("Annual compensation growth", since?.let { "$it since ${jobs.first().start} · includes estimates where marked" }) {
+    DetailCard("Annual compensation growth", since?.let { "$it since ${jobs.first().start.displayMonth()} · includes estimates where marked" }) {
         Text("Compared at role start dates", style = MaterialTheme.typography.bodySmall)
         val months = ChronoUnit.MONTHS.between(YearMonth.parse(jobs.first().start), YearMonth.parse(current.start))
         annualGrowth(totals.first(), now, months)?.let { Text("$it per year · compound rate") }
-        raises.lastOrNull()?.let { LedgerMetric("Latest rise · ${jobs[it.index+1].start}", it.value) }
-        raises.maxByOrNull { it.value }?.let { LedgerMetric("Largest rise · ${jobs[it.index+1].start}", it.value) }
+        raises.lastOrNull()?.let { LedgerMetric("Latest rise · ${jobs[it.index+1].start.displayMonth()}", it.value) }
+        raises.maxByOrNull { it.value }?.let { LedgerMetric("Largest rise · ${jobs[it.index+1].start.displayMonth()}", it.value) }
         if (jobs.size > 1) {
             var milestone by rememberSaveable { mutableStateOf("") }
             var choosing by remember { mutableStateOf(false) }
             val index = jobs.indexOfFirst { it.id == milestone }.takeIf { it in 0 until jobs.lastIndex } ?: jobs.lastIndex-1
             Box {
-                TextButton({ choosing = true }) { Text("Compare from ${jobs[index].start}  ▾") }
+                TextButton({ choosing = true }) { Text("Compare from ${jobs[index].start.displayMonth()}  ▾") }
                 DropdownMenu(choosing, { choosing = false }) {
                     jobs.dropLast(1).forEach { job ->
-                        DropdownMenuItem({ Text("${job.start} · ${job.title}") }, { milestone = job.id; choosing = false })
+                        DropdownMenuItem({ Text("${job.start.displayMonth()} · ${job.title}") }, { milestone = job.id; choosing = false })
                     }
                 }
             }
@@ -97,7 +97,7 @@ private fun Milestones(current: Long?) {
             else if (next == null) Text("All targets reached")
             else {
                 LedgerMetric("Next target", next)
-                LinearProgressIndicator(progress = { current.toFloat() / next }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(progress = { current.toFloat() / next }, drawStopIndicator = {}, modifier = Modifier.fillMaxWidth())
                 val share = current.toBigDecimal().movePointRight(2).divide(next.toBigDecimal(), 1, RoundingMode.HALF_EVEN)
                 Text("$share% of next target")
                 LedgerMetric("Remaining", next-current)

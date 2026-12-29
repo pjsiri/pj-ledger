@@ -52,7 +52,7 @@ class RecoveryTest {
         assertEquals(pay.taxable, pay.takeHome + pay.tax + pay.levy + pay.employee + pay.compulsory + pay.additional)
         assertEquals(pay.takeHome - 60000L, now.savings!!.yearlyCents())
         assertTrue(months.drop(1).all { it.income.pay?.cashOut == 0L })
-        assertEquals(now.savings!!.monthlyCents(), months.projectSavings().first().saved!!.monthlyCents())
+        assertEquals(now.savings.monthlyCents(), months.projectSavings().first().saved!!.monthlyCents())
         assertEquals(5L, NetWorth(restored.assets, restored.debts, records.settings?.loanBalance).net!!)
     }
 

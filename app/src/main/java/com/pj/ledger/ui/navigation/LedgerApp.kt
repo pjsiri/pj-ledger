@@ -113,6 +113,8 @@ fun LedgerApp(
             NavHost(nav, startDestination = Page.Overview.name,
                 enterTransition = { fadeIn(tween(160)) },
                 exitTransition = { fadeOut(tween(100)) },
+                predictivePopEnterTransition = { fadeIn(tween(160)) },
+                predictivePopExitTransition = { fadeOut(tween(100)) },
                 modifier = Modifier
                 .fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
                 Page.entries.forEach { screen ->
@@ -195,13 +197,13 @@ private fun PageHeader(
             LedgerMark((38 - 8 * fraction).dp)
             Spacer(Modifier.width(10.dp))
         }
-        val size = if (home) 24f else 28f
+        val size = MaterialTheme.typography.headlineMedium.fontSize.value
         Text(when (page) {
             Page.Overview -> "PJ’s Ledger"
             Page.Goals -> "Savings goals"
             else -> page.label
         }, Modifier.weight(1f).semantics { heading() },
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineMedium,
             fontSize = (size - (size - 20) * fraction).sp,
             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         IconButton(onClick = toggleVisibility, modifier = Modifier.semantics {

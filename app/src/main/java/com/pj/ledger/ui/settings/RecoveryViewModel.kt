@@ -181,8 +181,8 @@ internal class RecoveryViewModel(private val app: LedgerApplication) : ViewModel
                         val bytes = if (action == Task.SEAL) corrected?.copyOf() ?: resolver.readDocument(requireNotNull(input))
                             else repo.read().validated().bytes()
                         try {
-                            if (action == Task.SEAL) archiveJson.parseToJsonElement(
-                                bytes.decodeToString(throwOnInvalidSequence = true)).jsonObject
+                            if (action == Task.SEAL) require(archiveJson.parseToJsonElement(
+                                bytes.decodeToString(throwOnInvalidSequence = true)) is JsonObject)
                             val encrypted = PortableFile.encrypt(bytes, password, action == Task.SEAL)
                             val (profile, verified) = PortableFile.decrypt(encrypted, password)
                             try {

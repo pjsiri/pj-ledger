@@ -33,7 +33,7 @@ internal fun InvestmentScreen() {
         when {
             accounts.isEmpty() -> Text("Add an investment balance to get started.")
             accounts.any { it.cents == null } -> Text("Enter missing balances to see your portfolio total.")
-            else -> Amount(accounts.sumOf { requireNotNull(it.cents) }, MaterialTheme.typography.headlineMedium)
+            else -> Amount(accounts.sumOf { requireNotNull(it.cents) }, MaterialTheme.typography.displaySmall)
         }
         Text("Recorded assets · shared with Net Worth. Goal targets are excluded.")
         if (accounts.size > 1 && accounts.all { it.cents != null }) {

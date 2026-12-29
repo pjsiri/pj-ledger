@@ -38,7 +38,8 @@ internal fun ReviewPanel(
         if (missingGoals > 0) add("Check goal balances ($missingGoals)" to goals)
         if (snapshot) add("Monthly snapshot · Net Worth → History" to worth)
     }
-    if (issues.isNotEmpty()) DetailCard("Needs attention · ${issues.size}", issues.first().first) {
+    if (issues.isNotEmpty()) HorizontalDivider()
+    if (issues.isNotEmpty()) Disclosure("Needs attention · ${issues.size}", issues.first().first, icon = Glyph.Flag) {
         for ((label, action) in issues) {
             TextButton(action, modifier = Modifier.fillMaxWidth()) {
                 Text(label, Modifier.weight(1f))
@@ -52,7 +53,13 @@ internal fun ReviewPanel(
     val next = state.bills.firstOrNull()
     val summary = if (next == null) "No dated bills · ${state.undated.size} excluded"
         else "${next.due.format(format)} · ${next.expense.name}" + if (next.proposed) " · proposed" else ""
-    DetailCard("Next 30 days", summary, trailing = {
+    HorizontalDivider()
+    val warning = when {
+        next == null || state.undated.isEmpty() -> ""
+        state.undated.size == 1 -> " · 1 undated bill excluded"
+        else -> " · ${state.undated.size} undated bills excluded"
+    }
+    Disclosure("Next 30 days", summary + warning, icon = Glyph.Card, trailing = {
         if (next != null) Amount(next.expense.cents, MaterialTheme.typography.titleSmall)
     }) {
         Text("Estimated from bill start dates and debt due dates.", style = MaterialTheme.typography.bodySmall)

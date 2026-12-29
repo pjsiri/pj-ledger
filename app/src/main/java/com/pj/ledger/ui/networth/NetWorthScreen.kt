@@ -54,7 +54,7 @@ internal fun WorthContent(records: WorthRecords, model: WorthViewModel, summaryO
                 val delta = change(current, last.net())
                 if (delta != null) {
                     val pct = growth(current, last.net())?.let { " ($it)" }.orEmpty()
-                    Text((if (delta > 0) "+" else "") + formatNzd(delta) + pct + " since " + last.month,
+                    Text((if (delta > 0) "+" else "") + formatNzd(delta) + pct + " since " + last.month.displayMonth(),
                         color = if (delta < 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary)
                 }
             }
@@ -85,21 +85,26 @@ internal fun WorthContent(records: WorthRecords, model: WorthViewModel, summaryO
             if (worth.currentAssets.isNotEmpty()) {
                 Breakdown("Asset allocation", worth.assetGroups.mapKeys { it.key.label }, worth.totalAssets)
             }
-            for (asset in worth.assets) key(asset.id) {
-                val status = when {
-                    !worth.included(asset) -> "Ownership pending · excluded"
-                    asset.cents == null -> "Value missing"
-                    asset.estimated -> "Estimated"
-                    else -> "Confirmed"
-                }
-                DetailCard(asset.name, asset.kind.label + " · " + status,
-                    trailing = { Amount(asset.cents, MaterialTheme.typography.titleSmall) }) {
-                    asset.mortgageId?.let { id ->
-                        Text("Mortgage · " + worth.debts.first { it.id == id }.name)
-                    }
-                    worth.equity(asset)?.let { Metric("Equity", it) }
-                    OutlinedButton({ model.edit(AssetDraft(asset)) }, enabled = !hidden && !model.busy) {
-                        Text("Edit asset")
+            if (worth.assets.isNotEmpty()) LedgerCard {
+                worth.assets.forEachIndexed { index, asset ->
+                    if (index > 0) HorizontalDivider()
+                    key(asset.id) {
+                        val status = when {
+                            !worth.included(asset) -> "Ownership pending · excluded"
+                            asset.cents == null -> "Value missing"
+                            asset.estimated -> "Estimated"
+                            else -> "Confirmed"
+                        }
+                        Disclosure(asset.name, asset.kind.label + " · " + status,
+                            trailing = { Amount(asset.cents, MaterialTheme.typography.titleSmall) }) {
+                            asset.mortgageId?.let { id ->
+                                Text("Mortgage · " + worth.debts.first { it.id == id }.name)
+                            }
+                            worth.equity(asset)?.let { Metric("Equity", it) }
+                            OutlinedButton({ model.edit(AssetDraft(asset)) }, enabled = !hidden && !model.busy) {
+                                Text("Edit asset")
+                            }
+                        }
                     }
                 }
             }
@@ -154,13 +159,13 @@ private fun History(records: WorthRecords, model: WorthViewModel) {
     Panel("Monthly snapshots") {
         Text("One manual snapshot per Auckland calendar month. Later edits leave saved totals unchanged.")
         Button({ confirming = true }, enabled = !model.busy && !saved && records.current.net != null) {
-            Text(if (saved) "Saved · $month" else "Save snapshot · $month")
+            Text(if (saved) "Saved · ${month.displayMonth()}" else "Save snapshot · ${month.displayMonth()}")
         }
         if (history.isNotEmpty()) Trend(history)
     }
     for (i in history.indices.reversed()) {
         val row = history[i]
-        DetailCard(row.month + if (row.estimated) " · includes estimates" else "", "Net worth",
+        DetailCard(row.month.displayMonth() + if (row.estimated) " · includes estimates" else "", "Net worth",
             trailing = { Amount(row.net(), MaterialTheme.typography.titleSmall) }) {
             if (i > 0) Metric("Change from previous", change(row.net(), history[i - 1].net()))
             Metric("Assets", row.assets)
@@ -170,7 +175,7 @@ private fun History(records: WorthRecords, model: WorthViewModel) {
     }
     if (confirming) AlertDialog(
         onDismissRequest = { confirming = false },
-        title = { Text("Save $month snapshot?") },
+        title = { Text("Save ${month.displayMonth()} snapshot?") },
         text = { Text("This month's snapshot cannot be replaced. Review current balances before saving.") },
         confirmButton = { TextButton({ confirming = false; model.capture() }) { Text("Save") } },
         dismissButton = { TextButton({ confirming = false }) { Text("Cancel") } }
@@ -181,7 +186,7 @@ private fun History(records: WorthRecords, model: WorthViewModel) {
 private fun Trend(rows: List<WorthSnapshot>) {
     var range by rememberSaveable { mutableIntStateOf(4) }
     var measure by rememberSaveable { mutableIntStateOf(0) }
-    Text("Recorded snapshots · ending ${rows.last().month}", style = MaterialTheme.typography.titleSmall)
+    Text("Recorded snapshots · ending ${rows.last().month.displayMonth()}", style = MaterialTheme.typography.titleSmall)
     Switcher(listOf("1M", "3M", "6M", "1Y", "All"), range) { range = it }
     Switcher(listOf("Net worth", "Assets", "Liabilities"), measure) { measure = it }
     val end = YearMonth.parse(rows.last().month)
@@ -192,9 +197,9 @@ private fun Trend(rows: List<WorthSnapshot>) {
         2 -> it.liabilities
         else -> it.net()
     } }
-    val description = data.indices.joinToString { data[it].month + " " + formatNzd(values[it]) }
+    val description = data.indices.joinToString { data[it].month.displayMonth() + " " + formatNzd(values[it]) }
     Column(Modifier.semantics { contentDescription = description }) {
-        Series(data.map { it.month + if (it.estimated) " · estimated" else "" }, values,
+        Series(data.map { it.month.displayMonth() + if (it.estimated) " · estimated" else "" }, values,
             data.map { ChronoUnit.MONTHS.between(end, YearMonth.parse(it.month)) })
     }
     if (data.size == 1) Text("One snapshot in this range.", style = MaterialTheme.typography.bodySmall)

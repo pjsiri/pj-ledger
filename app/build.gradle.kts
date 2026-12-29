@@ -9,7 +9,7 @@ plugins {
 android {
     namespace = "com.pj.ledger"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
@@ -47,7 +47,7 @@ room {
 dependencies {
     implementation(libs.serialization.json)
     implementation(libs.biometric)
-    // Biometric alone resolves Fragment 1.2.5, which rejects Activity Result request codes.
+    // Keep Fragment explicit for the Activity Result and biometric flows.
     implementation(libs.androidx.fragment)
     implementation(libs.nimbus)
     implementation(libs.room.runtime)

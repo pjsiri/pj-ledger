@@ -9,8 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.input.pointer.pointerInput
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.pj.ledger.ui.components.displayDate
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -80,7 +79,7 @@ private fun DebtOutlook(state: DebtState) {
             return@Panel
         }
         var month by remember(points) { mutableIntStateOf(12) }
-        val date = state.date.plusMonths(month.toLong()).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("en-NZ")))
+        val date = state.date.plusMonths(month.toLong()).displayDate()
         Metric("Current debt", points.first())
         Metric(if (month == 0) "Today" else "Estimated · " + date, points[month])
         val colors = MaterialTheme.colorScheme
@@ -165,7 +164,7 @@ private fun StudentCard(state: DebtState, openIncome: () -> Unit, edit: (DebtDra
                     Text(when {
                         loan.paid == 0L -> "No projected repayment"
                         loan.payoff == null -> "Payoff beyond 100 years"
-                        else -> "Estimated payoff · ${loan.payoff}"
+                        else -> "Estimated payoff · ${loan.payoff.displayDate()}"
                     })
                     Metric("Monthly deductions released", loan.paid)
                     Metric("Monthly take-home after payoff", loan.takeHomeAfter)
@@ -202,7 +201,7 @@ private fun DebtCard(debt: Debt, plan: RepaymentPlan?, today: LocalDate, edit: (
             })
             debt.expiry?.let { expiry ->
                 val next = debt.nextRateBps?.let { BigDecimal.valueOf(it.toLong(), 2).toPlainString() + "%" }
-                Text("Fixed until ${LocalDate.ofEpochDay(expiry)} · then ${next ?: "current rate assumed"}")
+                Text("Fixed until ${LocalDate.ofEpochDay(expiry).displayDate()} · then ${next ?: "current rate assumed"}")
             }
             val first = LocalDate.ofEpochDay(debt.firstDue)
             if (first < today && debt.balance > 0)
@@ -216,7 +215,7 @@ private fun DebtCard(debt: Debt, plan: RepaymentPlan?, today: LocalDate, edit: (
                         color = MaterialTheme.colorScheme.error)
                 plan.stop == ProjectionStop.LIMIT -> Text("Payoff beyond 100 years")
                 else -> {
-                    Text("Estimated payoff · ${plan.payoff}")
+                    Text("Estimated payoff · ${plan.payoff?.displayDate() ?: "Unavailable"}")
                     Metric("Remaining interest", plan.totalInterest)
                     debt.termMonths?.let {
                         if (requireNotNull(plan.payoff) > today.plusMonths(it.toLong()))
@@ -245,7 +244,7 @@ private fun Schedule(plan: RepaymentPlan, close: () -> Unit) {
                 LazyColumn(Modifier.weight(1f)) {
                     items(plan.rows) { row ->
                         Column(Modifier.padding(vertical = 12.dp)) {
-                            Text(row.date.toString(), style = MaterialTheme.typography.titleMedium)
+                            Text(row.date.displayDate(), style = MaterialTheme.typography.titleMedium)
                             Metric("Payment", row.paid)
                             Metric("Principal", row.principal)
                             Metric("Interest", row.interest)

@@ -6,7 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pj.ledger.data.local.LedgerDatabase
@@ -59,13 +59,13 @@ class OverviewFlowTest {
             fun waitFor(text: String) = compose.waitUntil(10000) {
                 compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
             }
-            waitFor("Savings rate  60.0%")
+            waitFor("60.0% saved")
             compose.onNodeWithText("Spending by category").performScrollTo().performClick()
             compose.onNode(hasText("Known costs · monthly") and hasContentDescription("$40.00 NZD")).assertExists()
-            compose.onNodeWithText("Monthly").performScrollTo().performClick()
+            compose.onNodeWithText("Monthly avg.").performScrollTo().performClick()
             compose.onNode(hasText("Yearly") and hasClickAction()).performClick()
             compose.onNode(hasText("Known costs · yearly") and hasContentDescription("$480.00 NZD")).assertExists()
-            for (label in listOf("Net savings", "Unallocated cash")) {
+            for (label in listOf("Savings", "Unallocated cash")) {
                 compose.onNode(hasText(label) and hasContentDescription("$720.00 NZD")).assertExists()
             }
             compose.onNodeWithContentDescription("Spending breakdown.", substring = true)
@@ -88,11 +88,11 @@ class OverviewFlowTest {
             waitFor("Edit contributions")
             compose.onNode(hasText("Unallocated cash") and hasContentDescription("$504.00 NZD")).assertExists()
             runBlocking { bills.setPaused("b", true) }
-            waitFor("Savings rate  100.0%")
+            waitFor("100.0% saved")
             compose.runOnIdle { hidden.value = true }
             waitFor("Charts and outlook hidden")
             compose.onAllNodesWithContentDescription("$1,200.00 NZD", useUnmergedTree = true).assertCountEquals(0)
-            compose.onNodeWithText("Savings rate  100.0%").assertDoesNotExist()
+            compose.onNodeWithText("100.0% saved").assertDoesNotExist()
             compose.onNodeWithText("Employment history").assertDoesNotExist()
         } finally {
             db.close()

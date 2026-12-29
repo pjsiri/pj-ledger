@@ -3,7 +3,7 @@ package com.pj.ledger
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.pj.ledger.ui.components.*
 import com.pj.ledger.ui.theme.PJsLedgerTheme
 import org.junit.Rule

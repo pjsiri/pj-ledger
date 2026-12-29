@@ -116,7 +116,8 @@ class IncomeEditor(val title: String, val help: String = "") {
         }
 
         fun payroll(old: PayrollSettings, rules: PayrollRules) = IncomeEditor("Payroll assumptions",
-            "0% means no KiwiSaver deduction. Use 3% only for a temporary reduction. Leave loan balance blank for no loan. Employer contributions are gross before ESCT.").apply {
+            "0% means no KiwiSaver deduction. Use 3% only for a temporary reduction. Leave loan balance blank for no loan. Employer contributions are gross before ESCT. " +
+                "Leave uses base salary ÷ 260 per day unless overridden. Eligibility starts after the selected number of months from each earned date. Cash-out requires approval.").apply {
             fun percent(rate: Int) = BigDecimal.valueOf(rate.toLong(), 2).stripTrailingZeros().toPlainString() + "%"
             val ks = choice("Employee KiwiSaver", rules.employeeRates.map(::percent), percent(old.employeeBps))
             val employer = field("Employer % (optional)", old.employerBps?.toLong().money(), KeyboardType.Decimal)

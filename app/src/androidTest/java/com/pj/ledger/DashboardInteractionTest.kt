@@ -1,6 +1,10 @@
 package com.pj.ledger
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -11,6 +15,30 @@ import org.junit.Test
 
 class DashboardInteractionTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun savingsChartTracksBothDirectionsBeforeFingerLifts() {
+        compose.setContent {
+            PJsLedgerTheme(true) {
+                CompositionLocalProvider(LocalAmountsHidden provides false) {
+                    Column(Modifier.testTag("outlook").verticalScroll(rememberScrollState())) {
+                        Series((1..12).map { "Month $it" }, (1L..12L).map { it * 100 })
+                    }
+                }
+            }
+        }
+        val chart = compose.onNodeWithTag("outlook")
+        chart.performTouchInput {
+            down(percentOffset(.96f, .25f))
+            moveTo(percentOffset(.03f, .25f), 150)
+        }
+        compose.onNodeWithContentDescription("$1.00 NZD").assertExists()
+        chart.performTouchInput { moveTo(percentOffset(.54f, .25f), 150) }
+        compose.onNodeWithContentDescription("$7.00 NZD").assertExists()
+        chart.performTouchInput { up() }
+        compose.onNodeWithContentDescription("$7.00 NZD").assertExists()
+        chart.performTouchInput { click(percentOffset(.97f, .25f)) }
+        compose.onNodeWithContentDescription("$12.00 NZD").assertExists()
+    }
 
     @Test fun inspectSeriesAndAllocationThenHide() {
         val hidden = mutableStateOf(false)

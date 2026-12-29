@@ -60,6 +60,7 @@ class OverviewFlowTest {
                 compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
             }
             waitFor("60.0% saved")
+            compose.onNodeWithText("Planning assumptions").assertDoesNotExist()
             compose.onNodeWithText("Spending by category").performScrollTo().performClick()
             compose.onNode(hasText("Known costs · monthly") and hasContentDescription("$40.00 NZD")).assertExists()
             compose.onNodeWithText("Monthly avg.").performScrollTo().performClick()

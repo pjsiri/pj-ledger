@@ -3,6 +3,7 @@ package com.pj.ledger.ui.components
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -238,9 +239,20 @@ internal fun Series(labels: List<String>, values: List<Long>, positions: List<Lo
     val low = values.min().toBigInteger()
     val range = values.max().toBigInteger() - low
     fun x(i: Int) = if (values.size == 1) .5f else .03f + .94f * (positions[i] - positions.first()) / span
-    val input = if (compact) Modifier else Modifier.pointerInput(labels, positions) {
-        detectTapGestures { tap -> selected = labels[values.indices.minBy { abs(x(it) * size.width - tap.x) }] }
+    fun selectAt(touchX: Float, width: Int) {
+        selected = labels[values.indices.minBy { abs(x(it) * width - touchX) }]
     }
+    val input = if (compact) Modifier else Modifier
+        .pointerInput(labels, positions) {
+            detectTapGestures { selectAt(it.x, size.width) }
+        }
+        .pointerInput(labels, positions) {
+            // Leave vertical drags to the scrolling dashboard.
+            detectHorizontalDragGestures(onDragStart = { selectAt(it.x, size.width) }) { change, _ ->
+                change.consume()
+                selectAt(change.position.x, size.width)
+            }
+        }
     Canvas(Modifier.fillMaxWidth().height(if (compact) 54.dp else 146.dp).then(input)) {
         val points = values.mapIndexed { i, amount ->
             Offset(x(i) * size.width, size.height * if (range.signum() == 0) .5f else

@@ -228,13 +228,6 @@ internal fun Dashboard(
                 else -> "${largest.key} · ${largest.value.known.percentageOf(now.expenses.total.known)}% of costs"
             }, icon = Glyph.Bars) { SpendingRing(now.expenses, monthly, fix) }
         }
-        HorizontalDivider()
-        Disclosure("Planning assumptions", icon = Glyph.Settings) {
-            Text("Active rates on ${income.today.displayDate()} in Auckland. Monthly averages use annual totals divided by 12. " +
-                "Proposed income and projected leave are excluded.")
-            income.rules?.let { Text("Main-job tax estimates · ${it.start.displayDate()} to ${it.end.displayDate()}. Actual payslips may vary.") }
-            Text("Contributions allocate savings once. They never change actual balances.")
-        }
     }
     if (editing && !hidden) AllocationEditor(now.allocations, now.goals, save) { editing = false }
     if (hidden) Text("Charts and outlook hidden")
@@ -380,7 +373,7 @@ private fun Outlook(months: List<CashFlow>, fix: (List<Expense>) -> Unit, openIn
     val format = remember { DateTimeFormatter.ofPattern("MMM yyyy", Locale.forLanguageTag("en-NZ")) }
     val totals = remember(months) { months.projectSavings() }
     val missing = months.flatMap { it.expenses.missingRows }.distinctBy { it.id }
-    Text("Cumulative estimates from zero · planned contributions, no investment returns.",
+    Text("Cumulative estimates from zero. Excludes proposed income, projected leave and investment returns.",
         style = MaterialTheme.typography.bodySmall)
     if (missing.isNotEmpty()) {
         Text("Provisional · missing costs excluded", color = MaterialTheme.colorScheme.error)

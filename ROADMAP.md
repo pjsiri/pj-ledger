@@ -1,6 +1,6 @@
 # PJ's Ledger development roadmap
 
-Phases 1–10 implemented. Phase 11 is in progress. Continue independently of the former website. Phase 1 app shell verified. The Compose shell, navigation, display preferences, amount masking and backup exclusions are in place. The build, three local tests and four API 37 emulator tests passed. Emulator checks confirmed that dark mode and masking survive a cold start. Verified single-line tabs at 100% and 150% font scale with full accessibility names. On the Galaxy S26+ (API 37), verified portrait bounds and accessibility labels, hidden amount descriptions, navigation and cold-start persistence of dark mode and privacy. Restored system theme and visible amounts. Manual TalkBack listening remains open. Financial screens were placeholders at the end of Phase 1.
+Phases 1–10 implemented. Phase 11 is in progress. Continue independently of the former website. Phase 1 app shell verified. The Compose shell, navigation, display preferences, amount masking and backup exclusions are in place. The build, three local tests and four API 37 emulator tests passed. Emulator checks confirmed that dark mode and masking survive a cold start. Verified single-line tabs at 100% and 150% font scale with full accessibility names. On the test phone (API 37), verified portrait bounds and accessibility labels, hidden amount descriptions, navigation and cold-start persistence of dark mode and privacy. Restored system theme and visible amounts. Manual TalkBack listening remains open. Financial screens were placeholders at the end of Phase 1.
 All later phases are planned. Follow AGENTS.md for financial rules, privacy, engineering and phase handoffs. Update this file as work progresses.
 
 ## 0 · Project inspection
@@ -20,11 +20,11 @@ All later phases are planned. Follow AGENTS.md for financial rules, privacy, eng
 - LedgerApplication supplies DataStore display preferences and a lazy Room income repository. No startup seeding or private imports. The first table stores recurring non-taxable income. Add other tables alongside their features.
 - Room exports schemas under app/schemas. Version 1 is the development baseline. Version 2 adds nullable notes via automatic migration. Both were created during Phase 2.
 - Pure Kotlin planning uses exact NZD conversion, fractional annual rates, inclusive Auckland dates and confirmed-only totals by default. Wire these into the UI in Phase 3.
-- Full build, nine local tests and six API 37 emulator tests passed, including a continuous Room observer and migration of a fictional record. The Phase 2 build has not been installed on the S26+.
+- Full build, nine local tests and six API 37 emulator tests passed, including a continuous Room observer and migration of a fictional record. The Phase 2 build has not been installed on the test phone.
 
 ## 3 · Income
 
-Implemented in the Income tab with Room schema 3. The full build, 15 JVM tests and 8 API 37 emulator tests passed, including migration from schemas 1 and 2 and rollback of overlapping pay changes. A fictional employment record and payroll settings survived a cold start. S26+ verification is pending for this phase.
+Implemented in the Income tab with Room schema 3. The full build, 15 JVM tests and 8 API 37 emulator tests passed, including migration from schemas 1 and 2 and rollback of overlapping pay changes. A fictional employment record and payroll settings survived a cold start. Device verification is pending for this phase.
 
 Use Employment → New compensation to preserve earlier rates. Save payroll assumptions to activate estimates. Only the 2026–27 NZ tax year is configured. These are annual main-job estimates using current rates, without tax credits, secondary jobs or pay-period withholding. Enter gross employer contributions before ESCT. Whole-day grants support one confirmed payment per entry. Split days between records for distinct payments. Recurrence is an annual projection only. Reuse the payroll loan balance in Phase 6. Overview integration remains in Phase 5.
 
@@ -35,7 +35,7 @@ Use Employment → New compensation to preserve earlier rates. Save payroll assu
 
 ## 4 · Expenses
 
-Implemented recurring expense editing, pause/resume, confirmed deletion, 16 built-in categories, persistent custom categories, monthly and yearly plans, and accessible category bars. Room schema 4 adds expense and category tables. Full build, 20 JVM tests and 10 API 37 emulator tests passed. Physical S26+ verification is pending.
+Implemented recurring expense editing, pause/resume, confirmed deletion, 16 built-in categories, persistent custom categories, monthly and yearly plans, and accessible category bars. Room schema 4 adds expense and category tables. Full build, 20 JVM tests and 10 API 37 emulator tests passed. Physical device verification is pending.
 
 For Overview use the complete active total. Mark incomplete plans with missing payments. Keep savings and investment allocations separate. Mortgage payments are entered manually until Phase 6, when existing entries must be reconciled with Debt to avoid duplication.
 
@@ -43,20 +43,20 @@ For Overview use the complete active total. Mark incomplete plans with missing p
 
 Implemented reactive monthly and yearly cash flow, savings rate, employment history, category donut, planning assumptions and 12 monthly snapshots. Room schema 5 stores optional monthly investment and cash targets. Unset amounts default to zero. Phase 8 reconciles these aggregate targets with goal contributions.
 
-The outlook shows current and next 11 monthly run rates, excluding past leave payouts from future estimates. Payroll is unavailable beyond verified tax years. Loan balances remain fixed until Phase 6. Add net worth, goals and scenario previews in their respective phases. Full build, 25 local tests and 11 API 37 emulator tests passed. Physical S26+ verification remains pending.
+The outlook shows current and next 11 monthly run rates, excluding past leave payouts from future estimates. Payroll is unavailable beyond verified tax years. Loan balances remain fixed until Phase 6. Add net worth, goals and scenario previews in their respective phases. Full build, 25 local tests and 11 API 37 emulator tests passed. Physical device verification remains pending.
 
 ## 6 · Debt
 
 - More → Debt now shares the payroll student loan and manages mortgages, credit cards, personal loans and other debts. Room schema 6 adds debts with unique optional expense links. Linking replaces the manual cost in the plan. Unlinking restores it.
 - Estimates use equal interest periods with half-even cent rounding, no fees and an optional rate change after expiry. Refresh balances and due dates manually. Schedules stop at payoff, insufficient payments or 100 years. Planned spending continues until updated or cleared.
 - Student estimates assume interest-free borrowing and constant regular pay for payoff timing. Overview rolls forward a separate monthly student balance within supported payroll years. No projection updates actual balances.
-- Full build, 32 JVM and 13 API 37 emulator tests passed. Physical S26+ checks pending. In Phase 7 reuse current balances, exclude proposed mortgages and preserve snapshots.
+- Full build, 32 JVM and 13 API 37 emulator tests passed. Physical device checks pending. In Phase 7 reuse current balances, exclude proposed mortgages and preserve snapshots.
 
 ## 7 · Net worth
 
 Room schema 7 adds assets and immutable monthly snapshots. Net Worth and Overview share current totals. The Assets and Liabilities tabs include category breakdowns and reuse debt and payroll balances. Estimated asset values are marked. Unknown included values prevent a complete total or snapshot. Link one mortgage per property or explicitly confirm ownership without a mortgage.
 
-Save a monthly snapshot manually in History. The chart appears with two saved months. The full build, 37 local tests and 16 API 37 emulator tests passed. Physical S26+ checks remain open. Reuse asset IDs when adding Goals.
+Save a monthly snapshot manually in History. The chart appears with two saved months. The full build, 37 local tests and 16 API 37 emulator tests passed. Physical device checks remain open. Reuse asset IDs when adding Goals.
 
 ## 8 · Goals
 
@@ -70,7 +70,7 @@ Room schema 9 saves individual dated changes. More → Scenarios combines sessio
 
 Compare run rates at the chosen date with recorded balances held constant until that date. Simulated pay uses existing verified payroll years. Salary overrides apply to the active role. Expense replacements retain the original cadence. Create proposed benefits in Income and proposed borrowing in Debt first. The hypothetical KiwiSaver deposit reduces the asset and borrowing once and retains the regular payment. Home purchase simulations do not record ownership. Rate overrides replace future resets.
 
-Phases 8 and 9 passed the full build, 43 local tests and 18 API 37 emulator tests including migrations through schema 9. Lint reported 14 dependency version warnings and zero errors. On the Galaxy S26+, check linked progress, combined scenarios, privacy and editor keyboard handling using fictional records.
+Phases 8 and 9 passed the full build, 43 local tests and 18 API 37 emulator tests including migrations through schema 9. Lint reported 14 dependency version warnings and zero errors. On the test phone, check linked progress, combined scenarios, privacy and editor keyboard handling using fictional records.
 
 ## 10 · Security and recovery
 
@@ -82,7 +82,7 @@ Phases 8 and 9 passed the full build, 43 local tests and 18 API 37 emulator test
 
 Optional AndroidX Biometric or device-credential gate, idle and background locking, protected windows and local-only document selection are available in Settings. Existing cloud and transfer exclusions remain. Encrypted backups cover all 14 Room tables. Screen and authentication preferences remain on the device. The app checks the written bytes before recording the backup time. CSV is explicitly unencrypted.
 
-See [RECOVERY.md](RECOVERY.md) for standard JWE files, profile mapping, opt-in field conflicts and restore checks. Unmapped website exports require conversion to the documented contract. No personal inputs used or uploaded. Before using real records, verify credentials, idle timeout, local picker and recovery on the S26+ with fictional data and a separate test installation.
+See [RECOVERY.md](RECOVERY.md) for standard JWE files, profile mapping, opt-in field conflicts and restore checks. Unmapped website exports require conversion to the documented contract. No personal inputs used or uploaded. Before using real records, verify credentials, idle timeout, local picker and recovery on the test phone with fictional data and a separate test installation.
 
 Full build passed with 47 local tests, 20 API 37 emulator tests, zero lint errors and 17 dependency warnings. A fresh in-memory database recovered the encrypted fixture. A forced insert failure rolled back the entire transaction. Verified the secure window flag and backup form on the emulator. Device authentication, real storage providers and physical phone recovery remain to be checked.
 
@@ -90,8 +90,8 @@ Full build passed with 47 local tests, 20 API 37 emulator tests, zero lint error
 
 1. On the phone select the external source privately, preview and confirm reviewed records. Keep the encrypted original profile separate from subsequent Room backups.
 2. Export a password-protected backup to a local location using the system picker. Verify recovery on an isolated installation before relying on it. Store the password separately.
-3. Transfer only authenticated ciphertext by USB to the computer. Use `personal/initial-data.json.enc` for the initial encrypted profile and `personal/backups/<date>.enc` for subsequent backups. Never rename plaintext to simulate encryption.
-4. For an explicitly authorised manual backup, stage only the exact verified file, inspect staged paths, then commit and push manually. No automatic sync. Keep a separate recoverable offline copy.
+3. Keep encrypted profiles and backups outside the repository, including any copies transferred by USB. Never commit or push personal files, even when encrypted.
+4. Keep a second recoverable offline copy in a separate location.
 
 ## 11 · Private release
 
@@ -117,11 +117,11 @@ Version 1.13 (15) keeps the theme selector visible and groups Settings into Prof
 
 ### 11.7 · Dashboard typography and visual polish
 
-- Overview opens the cumulative outlook from projected savings. The grouped details retain missing-cost and bill-date warnings. Net Worth groups asset rows and labels pending ownership.
+- Overview opens the cumulative outlook from projected savings. Drag horizontally or tap to inspect a month in the outlook or Net Worth history. The outlook lists exclusions inline without a separate planning assumptions row on Overview. The grouped details retain missing-cost and bill-date warnings. Net Worth groups asset rows and labels pending ownership.
 - The Pay period applies to net income, employment take-home and confirmed non-taxable income. Fortnightly averages use the same exact annual rate and final HALF_EVEN rounding over 26 periods. Non-taxable proposals stay separate. DIL distinguishes available leave, cash-out eligibility and hypothetical projections.
 - The currency axis follows the selected Career measure and period. Role spacing and employment gaps still follow recorded months. Read-only dates use day, abbreviated month and year or month and year for monthly records.
 
-- Windows build passed with 66 unit tests and 50 API 37 emulator tests. Lint reported 20 warnings and no errors. Reviewed fictional records in dark mode and checked the main dashboards in light mode with 130% font scaling. Physical Samsung verification remains open.
+- Windows build passed with 66 unit tests and 50 API 37 emulator tests. Lint reported 20 warnings and no errors. Reviewed fictional records in dark mode and checked the main dashboards in light mode with 130% font scaling. Physical device verification remains open.
 
 ### 11.6 · Compact dashboards and screenshot controls
 
@@ -129,7 +129,7 @@ Version 1.13 (15) keeps the theme selector visible and groups Settings into Prof
 - Disabling lock requests fresh authentication. The unlocked navigation host stays in place during the preference write. If Android stops the Activity during authentication, the lock gate preserves navigation state separately from session access. Closing Super Admin immediately reapplies the window policy. Setup, locked and admin screens stay protected.
 - API 37 benchmark at 1080 × 2400 and 420 dpi with two goals, three jobs, eight bills and two assets. Maximum scroll in pixels dropped from 5,219 to 497 on Overview, 4,295 to 233 on Expenses and 4,389 to 1,370 on Career. Pay, Net Worth and Debt fitted the viewport with details closed. Checked a smaller 900 × 1700 light layout at 130% font size.
 - Windows build passed with 65 JVM tests, 49 API 37 device tests and 20 lint warnings. Emulator checks covered window flags, a simulated credential handoff, background and foreground transitions, Activity recreation and process relaunch with persisted settings.
-- Samsung checks remain for biometric and device credential prompts, cancellation, actual screenshot capture, Recents previews, background relock and five-minute timeout. No release or schema change.
+- Device checks remain for biometric and device credential prompts, cancellation, actual screenshot capture, Recents previews, background relock and five-minute timeout. No release or schema change.
 
 ### 11.5 · Premium dashboard refresh
 
@@ -138,7 +138,7 @@ Working branch redesign after 1.15 (18). The design brief calls this v1.1. Relea
 - Overview groups spending and saving with net income, links to Career and Net Worth, shows goal progress and charts cumulative projections. Income has Pay, Career, Non-taxable and DIL tabs. Pay separates fortnightly, monthly and annual employment take-home from recurring non-taxable cash. Tap or drag along the payroll ring to inspect deductions. Career groups expandable records on one connected timeline. Other benefit types are outside the current record model.
 - Career compares annual role totals, including marked estimates. Compound growth uses the elapsed months between effective dates when at least a year separates positive endpoints. Editable annual targets are local DataStore display preferences. A missing key uses the suggested ladder, an empty list disables it. These targets do not enter payroll, Room or portable financial archives.
 - Net Worth compares current complete balances with the latest snapshot. Range controls count back from the latest recorded month. No interpolation creates records. Expenses uses active rates and the existing schedule for dated bills. Debt, investments, goals and scenarios share the refreshed styling.
-- Windows build passed with 65 debug unit tests, 47 device tests, zero lint errors and 20 warnings. Tested with fictional records on a disposable API 37 emulator, including a debug APK replacement, dark and light layouts and enlarged text. Physical Galaxy S26+ and release-key upgrade verification remain open.
+- Windows build passed with 65 debug unit tests, 47 device tests, zero lint errors and 20 warnings. Tested with fictional records on a disposable API 37 emulator, including a debug APK replacement, dark and light layouts and enlarged text. Physical device and release-key upgrade verification remain open.
 
 ### 11.4 · Release readiness
 
@@ -167,11 +167,11 @@ Version 1.3 (5) adds straight employment history segments, interactive expense c
 
 Version 1.2 (code 4) adds normalized profile support and a current-record selection with separate conflict, goal and older budget review. New profiles preserve pay history, confirmed income statuses and payroll assumptions. The income chart supports tapping chronological points and stepping through roles. Room 10 persists estimate labels. Settings can clear financial records in a guarded transaction, preserving device preferences and exported files. See RECOVERY.md for safe reimport. Full build, 48 local and 24 emulator tests passed, including a failed wipe rollback, encrypted repeat import and chart interaction. Confirm actual balances and pay privately after the merge.
 
-Version 1.1.1 (code 3) fixes the Android file picker crash by explicitly depending on Fragment 1.8.9. The full build, 47 local tests and 22 emulator tests passed. Verified picker launch on API 37 and installed the in-place debug update on the S26+. Confirm the private file selection and merge on the phone.
+Version 1.1.1 (code 3) fixes the Android file picker crash by explicitly depending on Fragment 1.8.9. The full build, 47 local tests and 22 emulator tests passed. Verified picker launch on API 37 and installed the in-place debug update on the test phone. Confirm the private file selection and merge on the phone.
 
 Version 1.1 (code 2) starts native profile migration. The schemaVersion 1 mapper previews employment, payroll, leave, income, expenses, debt, assets, goals and supported disabled scenarios. Missing dates, unverified balances, older costs, assumptions and competing alternatives require review. Use RECOVERY.md for opt-in import. The real merge and reconciliation require private confirmation on the phone.
 
-Full build passed with 47 local and 21 API 37 emulator tests, including fictional encrypted profile import, repeat import, replacement and rollback. Lint reported zero errors and 17 dependency warnings. Verified an in-place debug update and launch on the S26+. A debug installation is not a signed production release. Back up and verify recovery before any signing transition.
+Full build passed with 47 local and 21 API 37 emulator tests, including fictional encrypted profile import, repeat import, replacement and rollback. Lint reported zero errors and 17 dependency warnings. Verified an in-place debug update and launch on the test phone. A debug installation is not a signed production release. Back up and verify recovery before any signing transition.
 
 
-Polish UX, accessibility and performance. Run regression, migration and recovery tests. Verify debug and signed release builds, stable application ID, increasing version codes, secure signing-key continuity and an in-place update on the Galaxy S26+. Verify offline use. No Play distribution.
+Polish UX, accessibility and performance. Run regression, migration and recovery tests. Verify debug and signed release builds, stable application ID, increasing version codes, secure signing-key continuity and an in-place update on the test phone. Verify offline use. No Play distribution.

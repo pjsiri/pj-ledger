@@ -23,8 +23,8 @@ import com.pj.ledger.ui.components.*
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.pj.ledger.domain.model.Frequency
+import com.pj.ledger.domain.model.IncomeStatus
 
 @Composable
 fun IncomeScreen(tab: Int, selectTab: (Int) -> Unit) {
@@ -95,17 +95,26 @@ private fun Pay(state: IncomeState, open: (IncomeEditor) -> Unit) {
     CardBlock("Estimated total net income") {
         var period by rememberSaveable { mutableIntStateOf(1) }
         Switcher(listOf("Fortnight", "Month", "Year"), period) { period = it }
-        // Display an average of the engine's final annual take-home, rounded once to cents.
-        val periods = listOf(26, 12, 1)[period]
-        val take = state.pay?.takeHome?.toBigDecimal()
-            ?.divide(periods.toBigDecimal(), 0, RoundingMode.HALF_EVEN)?.longValueExact()
-        Stat(listOf("Fortnightly", "Monthly", "Annual")[period] + " employment take-home · average",
-            take, color = if (hidden || take == null) LocalContentColor.current else if (take < 0)
-                MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary)
-        Metric("Confirmed non-taxable · monthly average", state.confirmed?.monthlyCents())
-        Metric("Confirmed non-taxable · annual", state.confirmed?.yearlyCents())
-        Metric("Net monthly average", state.net?.monthlyCents())
-        Metric("Net annual", state.net?.yearlyCents())
+        val employment = state.pay?.let { AnnualRate.of(it.takeHome, Frequency.YEARLY) }
+        fun AnnualRate.at(index: Int) = when (index) {
+            0 -> fortnightlyCents()
+            1 -> monthlyCents()
+            else -> yearlyCents()
+        }
+        val periods = listOf("Fortnightly average", "Monthly average", "Annual estimate")
+        Stat(periods[period], state.net?.at(period))
+        Metric("Employment take-home", employment?.at(period))
+        Metric("Confirmed non-taxable", state.confirmed?.at(period))
+        Disclosure("Other periods") {
+            periods.forEachIndexed { index, label ->
+                if (index != period) {
+                    Text(label, style = MaterialTheme.typography.titleSmall)
+                    Metric("Employment take-home", employment?.at(index))
+                    Metric("Confirmed non-taxable", state.confirmed?.at(index))
+                    Metric("Net income", state.net?.at(index))
+                }
+            }
+        }
         if (state.confirmed == null) Text("Incomplete · enter missing confirmed amounts.")
         if (state.current == null) {
             Text("No employment record covers the current month.")
@@ -141,7 +150,7 @@ private fun Pay(state: IncomeState, open: (IncomeEditor) -> Unit) {
             Metric("Employment take-home", pay.takeHome)
             Metric("Employer KiwiSaver before ESCT · separate", pay.employer)
             Text("Current annual rates · one NZ main job, ordinary liable pay, no tax credits. " +
-                "Uses annual thresholds. Actual payslips may vary. Rules from ${rules?.start} to ${rules?.end}.")
+                "Uses annual thresholds. Actual payslips may vary. Rules from ${rules?.start?.displayDate()} to ${rules?.end?.displayDate()}.")
         }
     }
 }
@@ -194,7 +203,6 @@ internal fun EmploymentTimeline(state: IncomeState, open: (IncomeEditor) -> Unit
         return
     }
     val hidden = LocalAmountsHidden.current
-    val monthFormat = remember { DateTimeFormatter.ofPattern("MMM uuuu", Locale.forLanguageTag("en-NZ")) }
     LedgerCard {
         Column {
             for (i in jobs.indices.reversed()) {
@@ -220,7 +228,7 @@ internal fun EmploymentTimeline(state: IncomeState, open: (IncomeEditor) -> Unit
                     val start = YearMonth.parse(role.start)
                     val placeholder = role.title.isPlaceholderTitle()
                     Column(Modifier.fillMaxWidth().drawBehind {
-                        val dot = Offset(6.dp.toPx(), 8.dp.toPx() + 9.sp.toPx())
+                        val dot = Offset(6.dp.toPx(), 5.dp.toPx() + 9.sp.toPx())
                         val top = if (i == jobs.lastIndex) dot else Offset(dot.x, 0f)
                         val bottom = if (i == 0) dot else Offset(dot.x, size.height)
                         drawLine(colors.outlineVariant, top, bottom, 1.5.dp.toPx())
@@ -229,9 +237,9 @@ internal fun EmploymentTimeline(state: IncomeState, open: (IncomeEditor) -> Unit
                     }.padding(start = 22.dp)) {
                         Column(Modifier.fillMaxWidth().semantics {
                             stateDescription = if (expanded) "Expanded" else "Collapsed"
-                        }.clickable { expanded = !expanded }.padding(vertical = 8.dp)) {
+                        }.clickable { expanded = !expanded }.padding(vertical = 5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(start.format(monthFormat) + if (placeholder) "" else "  /  ${role.employer}",
+                                Text(role.start.displayMonth() + if (placeholder) "" else "  /  ${role.employer}",
                                     Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant)
                                 if (status != "Past") Text(status.uppercase(), color = marker,
@@ -246,7 +254,7 @@ internal fun EmploymentTimeline(state: IncomeState, open: (IncomeEditor) -> Unit
                             }
                         }
                         if (expanded) {
-                            Text("$status · ${role.start} – ${role.end ?: "open"}" + if (hidden) "" else " · $event",
+                            Text("$status · ${role.start.displayMonth()} – ${role.end?.displayMonth() ?: "open"}" + if (hidden) "" else " · $event",
                                 style = MaterialTheme.typography.bodySmall)
                             if (role.estimated && !hidden) role.weeklyHours?.let { Text("$it hours/week") }
                             Metric("Annual base", role.salary)
@@ -259,7 +267,7 @@ internal fun EmploymentTimeline(state: IncomeState, open: (IncomeEditor) -> Unit
                                 Text("Days in lieu · " + grants.sumOf { it.remaining().toLong() } + " available")
                                 grants.forEach { grant ->
                                     TextButton({ open(IncomeEditor.grant(grant, role)) }) {
-                                        Text(grant.reason + " · " + grant.earned + if (grant.approved) " · Edit" else " · Pending")
+                                        Text(grant.reason + " · " + LocalDate.parse(grant.earned).displayDate() + if (grant.approved) " · Edit" else " · Pending")
                                     }
                                 }
                             }
@@ -268,8 +276,13 @@ internal fun EmploymentTimeline(state: IncomeState, open: (IncomeEditor) -> Unit
                                 if (role.start <= state.month) Action("Add days in lieu") { open(IncomeEditor.grant(role = role)) }
                             }
                         }
-                        if (prior?.end?.let { YearMonth.parse(it).plusMonths(1) < start } == true)
-                            Text("Employment gap · after ${prior.end} until ${role.start}", style = MaterialTheme.typography.bodySmall)
+                        val gapStart = prior?.end?.let { YearMonth.parse(it).plusMonths(1) }
+                        if (gapStart != null && gapStart < start) {
+                            val gapEnd = start.minusMonths(1)
+                            val range = if (gapStart == gapEnd) gapStart.displayMonth()
+                                else "${gapStart.displayMonth()} – ${gapEnd.displayMonth()}"
+                            Text("Employment gap · $range", style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
@@ -282,19 +295,40 @@ internal fun EmploymentTimeline(state: IncomeState, open: (IncomeEditor) -> Unit
 @Composable
 private fun Other(state: IncomeState, open: (IncomeEditor) -> Unit) {
     AddEntryButton("Add non-taxable income", enabled = !LocalAmountsHidden.current) { open(IncomeEditor.other()) }
-    CardBlock("Non-taxable income") {
-        Text("Recurring income · tax status is a planning assumption. Proposals stay outside take-home pay.")
-        Metric("Confirmed · annual", state.confirmed?.yearlyCents())
-        Metric("Confirmed · monthly average", state.confirmed?.monthlyCents())
-        Metric("Including active proposals · annual", state.potential?.yearlyCents())
-        Metric("Including active proposals · monthly average", state.potential?.monthlyCents())
-        if (state.potential == null) Text("Incomplete · missing payment amount.")
+    LedgerCard {
+        for ((label, rate) in listOf("Confirmed" to state.confirmed, "Including active proposals" to state.potential)) {
+            Text(label, style = MaterialTheme.typography.titleSmall)
+            MetricPair(
+                first = { Stat("Monthly average", rate?.monthlyCents(), it) },
+                second = { Stat("Annual", rate?.yearlyCents(), it) }
+            )
+            if (rate == null) Text("Incomplete · missing payment amount.")
+            HorizontalDivider()
+        }
+        Disclosure("Planning assumptions", "Proposals excluded from confirmed take-home pay.") {
+            Text("Tax status is a planning assumption. Only entries active today count. Monthly averages use annual amounts divided by 12.")
+        }
     }
-    for (record in state.other) {
-        DetailCard(record.name, record.status.name + (if (record.isActiveOn(state.today)) "" else " · outside dates") +
-            " · Every ${record.interval} × ${record.frequency.name.lowercase()}",
-            trailing = { Amount(record.cents, MaterialTheme.typography.titleSmall) }) {
-            Action("Edit entry") { open(IncomeEditor.other(record)) }
+    if (state.other.isNotEmpty()) LedgerCard {
+        state.other.forEachIndexed { index, record ->
+            if (index > 0) HorizontalDivider()
+            val cadence = if (record.interval == 1) record.frequency.name.lowercase().replaceFirstChar { it.uppercase() }
+                else "Every ${record.interval} " + when (record.frequency) {
+                    Frequency.WEEKLY -> "weeks"
+                    Frequency.FORTNIGHTLY -> "fortnights"
+                    Frequency.MONTHLY -> "months"
+                    Frequency.QUARTERLY -> "quarters"
+                    Frequency.YEARLY -> "years"
+                }
+            val confirmed = record.status == IncomeStatus.CONFIRMED
+            val status = if (confirmed) "Confirmed" else "Proposed"
+            key(record.id) {
+                Disclosure(record.name, "$status · $cadence" + if (record.isActiveOn(state.today)) "" else " · outside dates",
+                    trailing = { Amount(record.cents, MaterialTheme.typography.titleSmall.copy(
+                        color = if (confirmed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary)) }) {
+                    Action("Edit entry") { open(IncomeEditor.other(record)) }
+                }
+            }
         }
     }
 }
@@ -310,50 +344,77 @@ private fun Leave(state: IncomeState, open: (IncomeEditor) -> Unit) {
     val days = grants.sumOf { it.remaining().toLong() }
     val eligibleDays = grants.filter { !LocalDate.parse(it.earned).plusMonths(settings.eligibilityMonths.toLong()).isAfter(state.today) }
         .sumOf { it.remaining().toLong() }
-    CardBlock("Days in lieu") {
-        if (!LocalAmountsHidden.current) {
-            Text("$days days available", style = MaterialTheme.typography.headlineMedium)
-            Text("${grants.filter { it.approved }.sumOf { it.days.toLong() }} approved · ${grants.sumOf { it.taken.toLong() }} taken · ${grants.sumOf { it.paidDays.toLong() }} paid")
-            AllocationBar(listOf(eligibleDays, days - eligibleDays), listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.primary))
-            Text("$eligibleDays eligible · ${days - eligibleDays} waiting")
-            grants.filter { it.remaining() > 0 }.map { LocalDate.parse(it.earned).plusMonths(settings.eligibilityMonths.toLong()) }
-                .filter { it > state.today }.minOrNull()?.let { Text("Next eligibility · $it") }
+    val value = try {
+        leaveValue(state.current?.salary, settings.dailyOverride, days)
+    } catch (_: ArithmeticException) {
+        null
+    }
+    Hero {
+        MetricPair(first = { modifier ->
+            Column(modifier) {
+                Text("Available days")
+                Text(days.toString(), style = MaterialTheme.typography.headlineSmall)
+            }
+        }, second = { Stat("Potential gross cash-out", value, it) })
+        HorizontalDivider(color = LocalContentColor.current.copy(alpha = .25f))
+        Row(Modifier.fillMaxWidth()) {
+            val counts = listOf(
+                "Approved" to grants.filter { it.approved }.sumOf { it.days.toLong() },
+                "Taken" to grants.sumOf { it.taken.toLong() },
+                "Paid" to grants.sumOf { it.paidDays.toLong() }
+            )
+            counts.forEach { (label, count) ->
+                Column(Modifier.weight(1f)) {
+                    Text(label, style = MaterialTheme.typography.bodySmall)
+                    Text(count.toString(), style = MaterialTheme.typography.titleMedium)
+                }
+            }
         }
-        val value = try {
-            leaveValue(state.current?.salary, settings.dailyOverride, days)
-        } catch (_: ArithmeticException) {
-            null
+        if (value == null) Text("Check your salary and daily override.")
+    }
+    CardBlock("Cash-out eligibility") {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("$eligibleDays eligible", color = MaterialTheme.colorScheme.secondary)
+            Text("${days - eligibleDays} pending eligibility")
         }
-        Metric("Potential gross value · excluded from pay", value)
-        if (value == null) Text("Check your current salary, leave balance and daily override.")
-        Text("Daily value uses base salary ÷ 260 unless overridden. Cash-out after ${settings.eligibilityMonths} months requires approval.")
+        grants.filter { it.remaining() > 0 }.map { LocalDate.parse(it.earned).plusMonths(settings.eligibilityMonths.toLong()) }
+            .filter { it > state.today }.minOrNull()?.let { Text("Next eligibility · ${it.displayDate()}") }
+        Text("Potential cash-out requires approval and is excluded from confirmed pay.", style = MaterialTheme.typography.bodySmall)
         state.rules?.let { rules ->
             Action("Payroll assumptions") { open(IncomeEditor.payroll(settings, rules)) }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AddEntryButton("Record leave") { open(IncomeEditor.grant()) }
-            AddEntryButton("Add projection") { open(IncomeEditor.cadence()) }
-        }
     }
-    for (grant in grants) {
-        val eligible = LocalDate.parse(grant.earned).plusMonths(settings.eligibilityMonths.toLong())
-        DetailCard(grant.reason, "${grant.earned} · " + if (grant.approved) "${grant.remaining()} available" else "Pending") {
-            state.employment.jobs.singleOrNull { it.active(grant.earned.take(7)) }?.let {
-                Text(it.employer + " · " + it.title, style = MaterialTheme.typography.bodyMedium)
+    AddEntryButton("Record leave") { open(IncomeEditor.grant()) }
+    if (grants.isNotEmpty()) LedgerCard(title = "Leave records") {
+        grants.forEachIndexed { index, grant ->
+            if (index > 0) HorizontalDivider()
+            val earned = LocalDate.parse(grant.earned)
+            val eligible = earned.plusMonths(settings.eligibilityMonths.toLong())
+            key(grant.id) {
+                Disclosure(grant.reason, earned.displayDate() + " · " +
+                    if (grant.approved) "${grant.remaining()} available" else "${grant.days} awaiting approval") {
+                    state.employment.jobs.singleOrNull { it.active(grant.earned.take(7)) }?.let {
+                        Text(it.employer + " · " + it.title)
+                    }
+                    Text(if (grant.approved) "Approved" else "Pending approval")
+                    Text("${grant.days} earned · ${grant.taken} taken · ${grant.paidDays} paid")
+                    if (grant.remaining() > 0) Text("Eligible from ${eligible.displayDate()} subject to approval")
+                    grant.paidCents?.let { Metric("Confirmed cash-out · ${LocalDate.parse(grant.paidDate).displayDate()}", it) }
+                    Action("Edit leave") { open(IncomeEditor.grant(grant)) }
+                }
             }
-            Text("${grant.earned} · " + if (grant.approved) "Approved" else "Pending")
-            Text("${grant.days} earned · ${grant.taken} taken · ${grant.paidDays} paid · ${grant.remaining()} available")
-            if (grant.remaining() > 0) Text("Eligible from $eligible subject to approval")
-            grant.paidCents?.let { Metric("Confirmed cash-out · ${grant.paidDate}", it) }
-            Action("Edit leave") { open(IncomeEditor.grant(grant)) }
         }
     }
-    for (plan in state.employment.cadences) {
-        DetailCard(plan.reason + " · projection", "${plan.days} days every ${plan.weeks} weeks") {
-            val annual = (plan.days.toBigDecimal() * 52.toBigDecimal())
-                .divide(plan.weeks.toBigDecimal(), 2, RoundingMode.HALF_EVEN)
-            Text("${plan.days} days every ${plan.weeks} weeks · $annual days/year on average")
-            Action("Edit projection") { open(IncomeEditor.cadence(plan)) }
+    CardBlock("Projections · hypothetical") {
+        Action("Add projection") { open(IncomeEditor.cadence()) }
+        for (plan in state.employment.cadences) key(plan.id) {
+            HorizontalDivider()
+            Disclosure(plan.reason, "${plan.days} days every ${plan.weeks} weeks") {
+                val annual = (plan.days.toBigDecimal() * 52.toBigDecimal())
+                    .divide(plan.weeks.toBigDecimal(), 2, RoundingMode.HALF_EVEN)
+                Text("$annual days/year on average")
+                Action("Edit projection") { open(IncomeEditor.cadence(plan)) }
+            }
         }
     }
 }

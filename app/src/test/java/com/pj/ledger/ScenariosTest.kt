@@ -38,7 +38,7 @@ class ScenariosTest {
         assertEquals(2000L, flow.spending?.monthlyCents())
         assertEquals(0L, flow.income.pay?.compulsory)
         assertEquals(400, flow.income.choices?.employeeBps)
-        assertEquals(800L, flow.investments?.monthlyCents())
+        assertEquals(800L, flow.investments.monthlyCents())
         assertEquals(0L, pair.baseline.flow.income.confirmed?.monthlyCents())
         assertEquals(10000L, pair.baseline.flow.income.pay?.cashOut)
         assertEquals(jobs, plan.employment)

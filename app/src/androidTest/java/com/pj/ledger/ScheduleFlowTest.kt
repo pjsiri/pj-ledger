@@ -6,7 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.pj.ledger.data.local.entity.*
 import com.pj.ledger.data.repository.EmploymentRecords
 import com.pj.ledger.data.repository.WorthRecords

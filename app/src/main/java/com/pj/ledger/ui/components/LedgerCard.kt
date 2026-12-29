@@ -15,8 +15,8 @@ private val LedgerCardShape = RoundedCornerShape(17.dp)
 
 @Composable
 internal fun LedgerCard(
-    title: String? = null,
     modifier: Modifier = Modifier,
+    title: String? = null,
     accentTitle: Boolean = false,
     showDivider: Boolean = false,
     containerColor: Color = MaterialTheme.colorScheme.surface,
@@ -30,7 +30,7 @@ internal fun LedgerCard(
                 Text(
                     title,
                     Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     color = if (accentTitle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                 )
                 if (showDivider) {
@@ -67,6 +67,6 @@ internal fun LedgerMetric(label: String, cents: Long?) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(label, Modifier.padding(end = 10.dp), style = MaterialTheme.typography.bodyMedium)
-        Amount(cents, MaterialTheme.typography.titleMedium)
+        Amount(cents, MaterialTheme.typography.titleSmall)
     }
 }

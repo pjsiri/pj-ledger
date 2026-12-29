@@ -28,8 +28,9 @@ import kotlin.math.*
 internal fun growth(value: Long, prior: Long): String? {
     if (prior <= 0) return null
     val delta = value.toBigDecimal() - prior.toBigDecimal()
-    return (if (delta.signum() > 0) "+" else "") +
-        delta.movePointRight(2).divide(prior.toBigDecimal(), 1, RoundingMode.HALF_EVEN).toPlainString() + "%"
+    val percent = delta.movePointRight(2).divide(prior.toBigDecimal(), 1, RoundingMode.HALF_EVEN)
+    if (percent.signum() == 0 && delta.signum() != 0) return if (delta.signum() > 0) "<0.1% gain" else "<0.1% loss"
+    return (if (percent.signum() > 0) "+" else "") + percent.toPlainString() + "%"
 }
 
 @Composable
@@ -45,18 +46,18 @@ internal fun Switcher(options: List<String>, index: Int, weights: List<Float>? =
                 .heightIn(min = 48.dp).padding(2.dp), contentAlignment = Alignment.Center) {
                 Text(label, style = MaterialTheme.typography.labelLarge,
                     color = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
             }
         }
     }
 }
 
 @Composable
-internal fun PeriodMenu(monthly: Boolean, select: (Boolean) -> Unit) {
+internal fun PeriodMenu(monthly: Boolean, monthlyLabel: String = "Monthly", select: (Boolean) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         TextButton({ open = true }, colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)) {
-            Text(if (monthly) "Monthly" else "Yearly")
+            Text(if (monthly) monthlyLabel else "Yearly")
             Text("  ▾")
         }
         DropdownMenu(open, { open = false }) {
@@ -72,6 +73,7 @@ internal fun Disclosure(
     title: String,
     subtitle: String? = null,
     trailing: @Composable () -> Unit = {},
+    icon: Glyph? = null,
     details: @Composable ColumnScope.() -> Unit
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -82,6 +84,7 @@ internal fun Disclosure(
                 expanded = !expanded
             }.padding(vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (icon != null) CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) { GlyphIcon(icon) }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall,
@@ -105,7 +108,7 @@ internal fun DetailCard(
 ) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
         Box(Modifier.padding(horizontal = 14.dp, vertical = 3.dp)) {
-            Disclosure(title, subtitle, trailing, details)
+            Disclosure(title, subtitle, trailing, details = details)
         }
     }
 }
@@ -128,7 +131,7 @@ internal fun Hero(content: @Composable ColumnScope.() -> Unit) {
 internal fun MetricPair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth < 290.dp * fontScale) {
+        if (maxWidth < 304.dp * fontScale) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 first(Modifier.fillMaxWidth())
                 second(Modifier.fillMaxWidth())
@@ -146,7 +149,7 @@ internal fun MetricPair(first: @Composable (Modifier) -> Unit, second: @Composab
 internal fun Stat(label: String, cents: Long?, modifier: Modifier = Modifier, color: Color = LocalContentColor.current) {
     Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = .86f))
-        Amount(cents, MaterialTheme.typography.titleLarge.copy(color = color, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+        Amount(cents, MaterialTheme.typography.titleLarge.copy(color = color))
     }
 }
 

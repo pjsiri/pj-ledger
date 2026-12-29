@@ -12,7 +12,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
 import com.pj.ledger.data.backup.*
@@ -159,7 +161,7 @@ internal fun RecoveryHost(model: RecoveryViewModel, visible: Boolean) {
                                 else "Choose an encrypted PJ’s Ledger backup or profile. You can review it before making changes.")
                             Button({ openPicker() }) { Text("Choose local file") }
                         }
-                        else -> PasswordForm(model, task == Task.OPEN)
+                        else -> PasswordForm(task == Task.OPEN, model.busy, model::prepare)
                     }
                 }
                 TextButton(close, enabled = !model.busy) { Text("Cancel") }
@@ -201,22 +203,25 @@ private fun WipeForm(model: RecoveryViewModel) {
 }
 
 @Composable
-private fun PasswordForm(model: RecoveryViewModel, opening: Boolean) {
-    var password by remember { mutableStateOf("") }
-    var repeat by remember { mutableStateOf("") }
+internal fun PasswordForm(opening: Boolean, busy: Boolean, submit: (String) -> Unit) {
+    // Passwords must never enter saved instance state.
+    val password = remember(opening) { TextFieldState() }
+    val repeat = remember(opening) { TextFieldState() }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text(if (opening) "Enter the password used for this file."
                 else "Use a unique passphrase of 12–256 characters. A lost password cannot be recovered. Device lock and display settings stay on this phone.")
         }
-        item { Password("File password", password) { password = it } }
-        if (!opening) item { Password("Repeat password", repeat) { repeat = it } }
+        item { Password("File password", password) }
+        if (!opening) item { Password("Repeat password", repeat) }
         item {
             Button({
-                model.prepare(password)
-                password = ""
-                repeat = ""
-            }, enabled = !model.busy && password.length in 12..256 && (opening || repeat == password)) {
+                val value = password.text.toString()
+                password.clearText()
+                repeat.clearText()
+                submit(value)
+            }, enabled = !busy && password.text.length in 12..256 &&
+                (opening || repeat.text.contentEquals(password.text))) {
                 Text(if (opening) "Decrypt and review" else "Encrypt and choose location")
             }
         }
@@ -224,9 +229,9 @@ private fun PasswordForm(model: RecoveryViewModel, opening: Boolean) {
 }
 
 @Composable
-private fun Password(label: String, value: String, change: (String) -> Unit) {
-    OutlinedTextField(value, change, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
+private fun Password(label: String, state: TextFieldState) {
+    OutlinedSecureTextField(state, Modifier.fillMaxWidth(), label = { Text(label) },
+        textObfuscationMode = TextObfuscationMode.Hidden,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
 }
 

@@ -21,7 +21,7 @@ internal fun DepositEditor(item: PendingDeposit, model: GoalsViewModel, close: (
         model.record(item, action, if (action == DepositDecision.SKIP) 0L else amount.planUnits())
     }, remove = null) {
         Text(item.goal.name, style = MaterialTheme.typography.titleLarge)
-        Text("Due ${item.day} · " + (item.asset ?: "Manual progress"))
+        Text("Due ${item.day.displayDate()} · " + (item.asset ?: "Manual progress"))
         if (item.balance == null) {
             Text("Enter the current balance first, or skip this date.")
         } else {
@@ -63,7 +63,7 @@ internal fun DepositHistory(rows: List<GoalDeposit>) {
                     DepositDecision.INCLUDED -> "Already included · " + formatNzd(receipt.cents)
                     DepositDecision.SKIP -> "Skipped"
                 })
-                Text("Due ${LocalDate.ofEpochDay(receipt.dueDay)} · Recorded ${LocalDate.ofEpochDay(receipt.recordedDay)}",
+                Text("Due ${LocalDate.ofEpochDay(receipt.dueDay).displayDate()} · Recorded ${LocalDate.ofEpochDay(receipt.recordedDay).displayDate()}",
                     style = MaterialTheme.typography.bodySmall)
             }
             if (rows.size > limit) TextButton({ limit += 10 }) { Text("Show more") }

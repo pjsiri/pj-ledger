@@ -67,6 +67,8 @@ class AnnualRate private constructor(
 
     internal fun isPositive() = numerator.signum() > 0
     fun yearlyCents(): Long = rounded(1)
+    /** Average over 26 fortnights, retaining fractional cents until display. */
+    fun fortnightlyCents(): Long = rounded(26)
     fun monthlyCents(): Long = rounded(12)
 }
 

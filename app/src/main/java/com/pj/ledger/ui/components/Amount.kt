@@ -9,11 +9,22 @@ import androidx.compose.ui.text.TextStyle
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.util.Locale
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+
+private val nz = Locale.forLanguageTag("en-NZ")
+private val dayFormat = DateTimeFormatter.ofPattern("d MMM uuuu", nz)
+private val monthFormat = DateTimeFormatter.ofPattern("MMM uuuu", nz)
+
+internal fun LocalDate.displayDate(): String = format(dayFormat)
+internal fun YearMonth.displayMonth(): String = format(monthFormat)
+internal fun String.displayMonth(): String = YearMonth.parse(this).displayMonth()
 
 val LocalAmountsHidden = compositionLocalOf { true }
 
 internal fun formatNzd(cents: Long): String =
-    NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-NZ"))
+    NumberFormat.getCurrencyInstance(nz)
         .format(BigDecimal.valueOf(cents, 2))
 
 @Composable

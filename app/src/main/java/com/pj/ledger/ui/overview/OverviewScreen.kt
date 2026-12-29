@@ -51,6 +51,8 @@ fun OverviewScreen(
     val fix: (List<Expense>) -> Unit = if (LocalAmountsHidden.current) ({ _ -> }) else
         com.pj.ledger.ui.expenses.dashboardExpenseAction(openDebt)
     val reviewResult by model.review.collectAsStateWithLifecycle()
+    var outlookOpen by rememberSaveable { mutableStateOf(false) }
+    val hidden = LocalAmountsHidden.current
     Dashboard(months, fix = fix, openIncome = openIncome, openCareer = openCareer, review = {
         reviewResult?.fold(
             onSuccess = { ReviewPanel(months.first(), it, fix, openIncome, openWorth, openGoals) },
@@ -70,11 +72,16 @@ fun OverviewScreen(
                 }, style = MaterialTheme.typography.labelMedium)
             }
         }, second = { modifier ->
-            LedgerCard(modifier = modifier) {
-                Stat("12-month savings", projection.saved.amount(true))
-                Text(if (projection.provisional) "Excludes missing costs" else "Projected", style = MaterialTheme.typography.labelMedium)
+            LedgerCard(modifier = modifier, onClick = if (hidden) null else ({ outlookOpen = !outlookOpen })) {
+                Stat("12-month savings" + if (hidden) "" else if (outlookOpen) " −" else " ›", projection.saved.amount(true))
+                Text(when {
+                    projection.saved == null -> "Review income"
+                    projection.provisional -> "Excludes missing costs"
+                    else -> "Projected"
+                }, style = MaterialTheme.typography.labelMedium)
             }
         })
+        if (outlookOpen && !hidden) LedgerCard(title = "12-month outlook") { Outlook(months, fix, openIncome) }
         if (months.first().goals.isNotEmpty() && !LocalAmountsHidden.current) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Savings goals", style = MaterialTheme.typography.titleMedium)
@@ -117,19 +124,19 @@ internal fun Dashboard(
     Hero {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (monthly) "Net income · monthly average" else "Net income · annual rate",
+                Text("Net income",
                     style = MaterialTheme.typography.bodyMedium)
                 if (income.net == null && !hidden) Text("Income setup incomplete", style = MaterialTheme.typography.titleLarge)
-                else Amount(income.net.amount(monthly), MaterialTheme.typography.headlineMedium)
+                else Amount(income.net.amount(monthly), MaterialTheme.typography.displaySmall)
             }
-            PeriodMenu(monthly) { monthly = it }
+            PeriodMenu(monthly, monthlyLabel = "Monthly avg.") { monthly = it }
         }
         HorizontalDivider(color = LocalContentColor.current.copy(alpha = .25f))
         MetricPair(first = { modifier ->
-            Stat(if (now.spending == null) "Known expenses" else "Total expenses",
+            Stat(if (now.spending == null) "Known expenses" else "Expenses",
                 now.expenses.total.known.amount(monthly), modifier)
         }, second = { modifier ->
-            Stat(if (partial) "Savings before missing costs" else "Net savings",
+            Stat(if (partial) "Savings before missing costs" else "Savings",
                 available.amount(monthly), modifier,
                 when {
                     hidden || available == null -> LocalContentColor.current
@@ -142,11 +149,11 @@ internal fun Dashboard(
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             if (!hidden && rate != null) Text("${100.toBigDecimal()-rate}% spent")
-            Text("Savings rate  " + when {
-                hidden -> "Hidden"
-                rate == null -> "—"
-                partial -> "$rate% · provisional"
-                else -> "$rate%"
+            Text(when {
+                hidden -> "Rate hidden"
+                rate == null -> "Savings rate unavailable"
+                partial -> "$rate% saved · provisional"
+                else -> "$rate% saved"
             })
         }
         when {
@@ -158,41 +165,7 @@ internal fun Dashboard(
         if (!hidden && income.net == null) TextButton(openIncome, colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)) { Text("Review income ›") }
     }
     summary()
-    DetailCard("Cash flow", if (partial) "Unallocated cash · before missing costs" else "Unallocated cash",
-        trailing = { Amount(available?.minus(now.investments + now.cash).amount(monthly), MaterialTheme.typography.titleMedium) }) {
-        Value("Employment take-home", income.pay?.takeHome.annualRate().amount(monthly))
-        Value("Confirmed non-taxable", income.confirmed.amount(monthly))
-        if (now.spending == null && !hidden) {
-            TextButton({ fix(now.expenses.missingRows) }) {
-                Text("Enter missing amounts (${now.expenses.total.missing}) ›")
-            }
-        }
-        HorizontalDivider()
-        val plan = now.allocations
-        if (partial) Text("Before missing costs", style = MaterialTheme.typography.labelMedium)
-        if (!hidden && (now.investments.isPositive() || now.cash.isPositive())) {
-            Value("Investments", now.investments.amount(monthly))
-            Value("Cash savings", now.cash.amount(monthly))
-        }
-
-        OutlinedButton({ editing = true }, enabled = !hidden) {
-            Text(if (plan == null) "Set contributions" else "Edit contributions")
-        }
-    }
-    if (!hidden) review()
-
-    if (editing && !hidden) AllocationEditor(now.allocations, now.goals, save) { editing = false }
-    if (hidden) {
-        Text("Charts and outlook hidden")
-    } else {
-        val groups = now.expenses.byCategory
-        val largest = groups.maxByOrNull { it.value.known.chartShare(now.expenses.total.known) }
-        DetailCard("Spending by category", when {
-            groups.isEmpty() -> "No active expenses"
-            now.expenses.total.missing > 0 -> "${groups.size} categories · missing costs excluded"
-            largest == null || !now.expenses.total.known.isPositive() -> "${groups.size} categories"
-            else -> "${largest.key} · ${largest.value.known.percentageOf(now.expenses.total.known)}% of costs"
-        }) { SpendingRing(now.expenses, monthly, fix) }
+    if (!hidden) {
         LedgerCard(onClick = openCareer) {
             val jobs = income.employment.jobs.sortedBy { it.start }.filter { it.start <= income.month }
             val series = jobs.map { it.totalCompensation(income.employment.grants, income.today).amount(false) }
@@ -205,7 +178,7 @@ internal fun Dashboard(
                         val i = jobs.indexOf(current)
                         Text(current.title + if (current.estimated) " · annual estimate" else " · annual",
                             style = MaterialTheme.typography.bodySmall)
-                        Amount(series.getOrNull(i), MaterialTheme.typography.titleMedium)
+                        Amount(series.getOrNull(i), MaterialTheme.typography.headlineSmall)
                         series.getOrNull(i)?.let { value ->
                             series.getOrNull(i-1)?.let { growth(value, it) }?.let {
                                 Text("$it vs previous role" + if (jobs[i-1].estimated) " (estimated)" else "",
@@ -220,22 +193,52 @@ internal fun Dashboard(
                 }
             }
         }
-        val outlook = months.projectSavings().last()
-        DetailCard("12-month outlook", when {
-            outlook.saved == null -> "Incomplete · review income"
-            outlook.provisional -> "Provisional · missing costs excluded"
-            else -> "Projected savings and contributions"
-        }) { Outlook(months, fix, openIncome) }
     }
+    LedgerCard {
+        Disclosure("Cash flow", if (partial) "Unallocated cash · before missing costs" else "Unallocated cash",
+            icon = Glyph.Paths, trailing = { Amount(available?.minus(now.investments + now.cash).amount(monthly), MaterialTheme.typography.titleMedium) }) {
+            Value("Employment take-home", income.pay?.takeHome.annualRate().amount(monthly))
+            Value("Confirmed non-taxable", income.confirmed.amount(monthly))
+            if (now.spending == null && !hidden) {
+                TextButton({ fix(now.expenses.missingRows) }) {
+                    Text("Enter missing amounts (${now.expenses.total.missing}) ›")
+                }
+            }
+            HorizontalDivider()
+            val plan = now.allocations
+            if (partial) Text("Before missing costs", style = MaterialTheme.typography.labelMedium)
+            if (!hidden && (now.investments.isPositive() || now.cash.isPositive())) {
+                Value("Investments", now.investments.amount(monthly))
+                Value("Cash savings", now.cash.amount(monthly))
+            }
+
+            OutlinedButton({ editing = true }, enabled = !hidden) {
+                Text(if (plan == null) "Set contributions" else "Edit contributions")
+            }
+        }
+        if (!hidden) review()
+        if (!hidden) {
+            HorizontalDivider()
+            val groups = now.expenses.byCategory
+            val largest = groups.maxByOrNull { it.value.known.chartShare(now.expenses.total.known) }
+            Disclosure("Spending by category", when {
+                groups.isEmpty() -> "No active expenses"
+                now.expenses.total.missing > 0 -> "${groups.size} categories · missing costs excluded"
+                largest == null || !now.expenses.total.known.isPositive() -> "${groups.size} categories"
+                else -> "${largest.key} · ${largest.value.known.percentageOf(now.expenses.total.known)}% of costs"
+            }, icon = Glyph.Bars) { SpendingRing(now.expenses, monthly, fix) }
+        }
+        HorizontalDivider()
+        Disclosure("Planning assumptions", icon = Glyph.Settings) {
+            Text("Active rates on ${income.today.displayDate()} in Auckland. Monthly averages use annual totals divided by 12. " +
+                "Proposed income and projected leave are excluded.")
+            income.rules?.let { Text("Main-job tax estimates · ${it.start.displayDate()} to ${it.end.displayDate()}. Actual payslips may vary.") }
+            Text("Contributions allocate savings once. They never change actual balances.")
+        }
+    }
+    if (editing && !hidden) AllocationEditor(now.allocations, now.goals, save) { editing = false }
+    if (hidden) Text("Charts and outlook hidden")
     preview(monthly)
-    var details by rememberSaveable { mutableStateOf(false) }
-    TextButton({ details = !details }) { Text(if (details) "Hide assumptions" else "Planning assumptions ›") }
-    if (details) Block("Planning assumptions") {
-        Text("Active rates on ${income.today} in Auckland. Monthly averages use annual totals divided by 12. " +
-            "Proposed income and projected leave are excluded.")
-        income.rules?.let { Text("Main-job tax estimates · ${it.start} to ${it.end}. Actual payslips may vary.") }
-        Text("Contributions allocate savings once. They never change actual balances.")
-    }
 }
 
 @Composable

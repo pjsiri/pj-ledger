@@ -45,7 +45,7 @@ fun ScenariosScreen(summary: Boolean = false, monthlyPreview: Boolean = true) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(monthly, { monthly = true }, { Text("Monthly") })
             FilterChip(!monthly, { monthly = false }, { Text("Yearly") })
-            TextButton({ dateOpen = !dateOpen }) { Text(state.date.toString() + " ▾") }
+            TextButton({ dateOpen = !dateOpen }) { Text(state.date.displayDate() + " ▾") }
         }
         if (dateOpen) {
             var date by rememberSaveable(state.date) { mutableStateOf(state.date.toString()) }
@@ -58,7 +58,7 @@ fun ScenariosScreen(summary: Boolean = false, monthlyPreview: Boolean = true) {
         }
     }
     state.comparison?.fold(onSuccess = { pair ->
-        if (summary) Text(state.date.toString() + " · " + pair.applied + " in preview")
+        if (summary) Text(state.date.displayDate() + " · " + pair.applied + " in preview")
         val pending = state.selected.size - pair.applied
         if (pending > 0) Text("$pending start after this date. Choose a later date to include them.")
         if (pair.baseline.flow.income.rules == null) Text("No verified payroll rules for this date.")
@@ -88,7 +88,7 @@ fun ScenariosScreen(summary: Boolean = false, monthlyPreview: Boolean = true) {
                 else formatNzd(it)
             }
             val source = row.source?.let { state.inputs.sources(row.change)?.get(it) }
-            Text(listOfNotNull(row.change.label, value, source, LocalDate.ofEpochDay(row.effectiveDay).toString())
+            Text(listOfNotNull(row.change.label, value, source, LocalDate.ofEpochDay(row.effectiveDay).displayDate())
                 .joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton({ editing = row.id }) { Text("Edit") }
@@ -133,6 +133,12 @@ private fun IncomeBars(current: Long?, proposed: Long?, monthly: Boolean) {
             if (amount != 0L) drawLine(color, at(0.0), at(amount.toDouble()), size.height, StrokeCap.Round)
         }
     }
+}
+
+private fun payoffLabel(value: String?): String = when {
+    value == null -> "—"
+    value.firstOrNull()?.isDigit() == true -> LocalDate.parse(value).displayDate()
+    else -> value
 }
 
 @Composable
@@ -184,7 +190,7 @@ private fun ComparisonCard(pair: Comparison, monthly: Boolean, summary: Boolean)
                 Text("Balances are held fixed to the comparison date. Payoff dates assume unchanged terms.", style = MaterialTheme.typography.bodySmall)
                 for (id in a.payoff.keys + b.payoff.keys) {
                     Text((a.debts + b.debts).find { it.id == id }?.name ?: "Student loan")
-                    SideBySide(a.payoff[id] ?: "—", b.payoff[id] ?: "—")
+                    SideBySide(payoffLabel(a.payoff[id]), payoffLabel(b.payoff[id]))
                 }
             }
         }

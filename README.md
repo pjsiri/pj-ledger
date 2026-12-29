@@ -37,7 +37,7 @@ Designed for New Zealand personal finance (`NZD`, `en-NZ`, `Pacific/Auckland`, 2
 
 ## Build & Verification
 
-Requires Android Studio / JDK 11+ and Android SDK 37 (`minSdk 28`, `targetSdk 37`).
+Requires Android Studio (or Gradle wrapper `9.6.0` with SHA-256 verification), a Gradle daemon JDK `25` (configured in `gradle/gradle-daemon-jvm.properties`; launcher tested on JDK `21.0.4`, bytecode target Java `11`), and Android SDK `37` (`compileSdk 37` minor `1`, `minSdk 28`, `targetSdk 37`).
 
 ```powershell
 # Full build: compiles debug & release, runs lint and JVM unit tests
@@ -46,6 +46,9 @@ Requires Android Studio / JDK 11+ and Android SDK 37 (`minSdk 28`, `targetSdk 37
 # Focused unit tests only
 .\gradlew.bat :app:testDebugUnitTest
 
+# Debug and release lint checks
+.\gradlew.bat :app:lintDebug :app:lintVitalRelease
+
 # Build release APK (unsigned unless configured locally outside Git)
 .\gradlew.bat :app:assembleRelease
 ```
@@ -53,7 +56,7 @@ Requires Android Studio / JDK 11+ and Android SDK 37 (`minSdk 28`, `targetSdk 37
 The current release configuration targets:
 - **Application ID / namespace:** `com.pj.ledger`
 - **Version:** `1.15` (`versionCode 18`)
-- **Gradle stack:** AGP `9.5.3`, Kotlin `2.2.10`, Compose BOM `2026.02.01`, Room `2.8.4`, Navigation Compose `2.9.7`, DataStore `1.2.0`, Biometric `1.1.0`, Fragment `1.8.9`, Nimbus JOSE+JWT `10.9.1`, kotlinx-serialization `1.8.1`.
+- **Gradle stack:** Gradle `9.6.0`, AGP `9.5.3`, Kotlin `2.5.0`, KSP `2.3.16`, Compose BOM `2026.12.00` (Material 3 `1.5.0`), Activity Compose `1.13.1`, Core KTX `1.20.0`, Lifecycle `2.11.1`, Room `2.8.5`, Navigation Compose `2.10.2`, DataStore `1.3.0`, Biometric `1.4.0`, Fragment `1.9.2`, Nimbus JOSE+JWT `10.11.1`, kotlinx-serialization `1.13.0`.
 
 ## Private Release & Signing
 

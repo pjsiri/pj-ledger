@@ -6,7 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pj.ledger.data.local.LedgerDatabase
@@ -84,11 +84,11 @@ class WorthFlowTest {
                 }
             }
             compose.onNodeWithText("History").performClick()
-            val chart = hasContentDescription("2024-01 -$2.00, 2024-04 $3.00")
+            val chart = hasContentDescription("Jan 2024 -$2.00, Apr 2024 $3.00")
             compose.onNode(chart).performScrollTo().assertIsDisplayed()
             val change = compose.onNodeWithContentDescription("$5.00 NZD")
             change.assertDoesNotExist()
-            compose.onNode(hasText("2024-04 · includes estimates") and hasClickAction())
+            compose.onNode(hasText("Apr 2024 · includes estimates") and hasClickAction())
                 .performScrollTo().performClick()
             change.performScrollTo().assertIsDisplayed()
             compose.runOnIdle { hidden.value = true }

@@ -5,9 +5,20 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+private fun ledgerStyle(size: Int, height: Int, weight: FontWeight = FontWeight.Normal) =
+    TextStyle(fontSize = size.sp, lineHeight = height.sp, fontWeight = weight, fontFeatureSettings = "tnum")
+
 val Typography = Typography(
-    headlineMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp),
-    titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 23.sp),
-    displaySmall = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 34.sp, lineHeight = 42.sp,
-        fontFeatureSettings = "tnum")
+    displaySmall = ledgerStyle(32, 38, FontWeight.SemiBold),
+    headlineMedium = ledgerStyle(24, 30, FontWeight.SemiBold),
+    headlineSmall = ledgerStyle(22, 28, FontWeight.SemiBold),
+    titleLarge = ledgerStyle(20, 26, FontWeight.SemiBold),
+    titleMedium = ledgerStyle(18, 24, FontWeight.SemiBold),
+    titleSmall = ledgerStyle(16, 21, FontWeight.Medium),
+    bodyLarge = ledgerStyle(14, 20),
+    bodyMedium = ledgerStyle(14, 20),
+    bodySmall = ledgerStyle(13, 18),
+    labelLarge = ledgerStyle(14, 20, FontWeight.Medium),
+    labelMedium = ledgerStyle(12, 16, FontWeight.Medium),
+    labelSmall = ledgerStyle(12, 16, FontWeight.Medium)
 )

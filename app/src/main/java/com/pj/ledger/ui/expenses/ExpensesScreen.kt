@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pj.ledger.LedgerApplication
+import com.pj.ledger.data.local.entity.ExpenseStatus
 import com.pj.ledger.data.local.entity.Expense
 import com.pj.ledger.domain.calculator.*
 import com.pj.ledger.ui.components.*
@@ -46,7 +47,7 @@ internal fun ExpenseContent(model: ExpenseViewModel) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(if (plan.total.missing == 0) "Active expenses" else "Known subtotal · incomplete")
-                Amount(amount, MaterialTheme.typography.headlineMedium)
+                Amount(amount, MaterialTheme.typography.displaySmall)
             }
             PeriodMenu(monthly) { monthly = it }
         }
@@ -65,9 +66,9 @@ internal fun ExpenseContent(model: ExpenseViewModel) {
         if (!hidden) {
             val due = upcomingBills(state.records.filterNot { it.id.startsWith("debt:") }, emptyList(), state.today)
             if (due.isNotEmpty()) {
-                DetailCard("Next 30 days · scheduled bills", "${due.size} planned · next ${due.first().due}") {
+                DetailCard("Next 30 days · scheduled bills", "${due.size} planned · next ${due.first().due.displayDate()}") {
                     due.take(3).forEach { bill ->
-                        com.pj.ledger.ui.components.LedgerMetric("${bill.due} · ${bill.expense.name}", bill.expense.cents)
+                        com.pj.ledger.ui.components.LedgerMetric("${bill.due.displayDate()} · ${bill.expense.name}", bill.expense.cents)
                     }
                     Text("First scheduled payments from dated bills. See Debt for repayments.", style = MaterialTheme.typography.bodySmall)
                 }
@@ -137,7 +138,7 @@ private fun Breakdown(plan: ExpensePlan, monthly: Boolean, fix: (List<Expense>) 
     val accents = spendingPalette()
     val rows = plan.byCategory.entries.sortedByDescending { it.value.known.chartShare(plan.total.known) }
     var all by rememberSaveable { mutableStateOf(false) }
-    LedgerCard("Spending by category") {
+    LedgerCard(title = "Spending by category") {
         if (plan.total.missing > 0) Text("Shares exclude missing amounts.")
         if (plan.total.known.isPositive()) {
             Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
@@ -178,13 +179,19 @@ private fun ExpenseCard(record: Expense, today: LocalDate, model: ExpenseViewMod
     val rate = record.rate()
     val cadence = if (record.interval > 1) "Every ${record.interval} ${record.frequency.periodName()}"
         else record.frequency.name.lowercase()
-    Disclosure(record.name, "${record.category} · $cadence · ${record.statusOn(today).name.lowercase()}",
+    val status = when (record.statusOn(today)) {
+        ExpenseStatus.ACTIVE -> ""
+        ExpenseStatus.PAUSED -> "Paused · excluded · "
+        ExpenseStatus.UPCOMING -> "Upcoming · excluded · "
+        ExpenseStatus.ENDED -> "Ended · excluded · "
+    }
+    Disclosure(record.name, "$status${record.category} · $cadence",
         trailing = {
             if (record.cents == null) Text("Payment amount missing", style = MaterialTheme.typography.labelMedium)
             else Amount(record.cents, MaterialTheme.typography.titleSmall)
         }) {
-        record.startDay?.let { Text("From ${LocalDate.ofEpochDay(it)}") }
-        record.endDay?.let { Text("Through ${LocalDate.ofEpochDay(it)}") }
+        record.startDay?.let { Text("From ${LocalDate.ofEpochDay(it).displayDate()}") }
+        record.endDay?.let { Text("Through ${LocalDate.ofEpochDay(it).displayDate()}") }
         if (rate != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 for (monthly in listOf(true, false)) {

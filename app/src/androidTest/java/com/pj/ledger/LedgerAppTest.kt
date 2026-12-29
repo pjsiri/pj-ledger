@@ -2,7 +2,7 @@ package com.pj.ledger
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.material3.MaterialTheme
 import com.pj.ledger.data.preferences.*
 import com.pj.ledger.ui.components.*
@@ -89,8 +89,8 @@ class LedgerAppTest {
             compose.onAllNodesWithText("Charts and outlook hidden").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Cash flow").performScrollTo().performClick()
-        for (label in listOf("Confirmed non-taxable", "Employment take-home", "Total expenses",
-            "Net savings", "Unallocated cash")) {
+        for (label in listOf("Confirmed non-taxable", "Employment take-home", "Expenses",
+            "Savings", "Unallocated cash")) {
             compose.onNode(hasText(label) and hasContentDescription("Amount hidden")).assertExists()
         }
         compose.onAllNodes(hasContentDescription(" NZD", substring = true), useUnmergedTree = true)

@@ -12,6 +12,8 @@ It's a completely offline Android app for personal financial planning in New Zea
 - Compare mortgage scenarios and explore a 12-month savings outlook.
 - Hide amounts, lock the app and control screenshots.
 
+[Explore all features →](FEATURES.md)
+
 ## Screenshots
 
 These examples use fictional data. Select a screenshot to see it at full size.

@@ -1,6 +1,8 @@
 package com.pj.ledger
 
 import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
@@ -40,7 +42,7 @@ class MainActivity : FragmentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 30) Authenticators.BIOMETRIC_STRONG else Authenticators.BIOMETRIC_WEAK
     private var unlocked by mutableStateOf(false)
     private var notice by mutableStateOf<String?>(null)
-    private enum class Request { UNLOCK, ENABLE, ADMIN }
+    private enum class Request { UNLOCK, ENABLE, DISABLE, ADMIN }
     private var request: Request? = null
     private var admin by mutableStateOf(false)
     private var sessionCapture by mutableStateOf(false)
@@ -62,7 +64,13 @@ class MainActivity : FragmentActivity() {
         request = null
         unlocked = true
         admin = action == Request.ADMIN
-        if (action == Request.ENABLE) model.setLock(true)
+        if (action == Request.ENABLE || action == Request.DISABLE) {
+            // Keep the authenticated destination composed until DataStore publishes the atomic
+            // lock + protection change. A failed write must leave the original policy intact.
+            sessionCapture = false
+            if (action == Request.DISABLE) window.addFlags(FLAG_SECURE)
+            model.setLock(action == Request.ENABLE)
+        }
         restartTimer()
         notice = null
     }
@@ -112,6 +120,7 @@ class MainActivity : FragmentActivity() {
         if (request != null) return
         val title = when (action) {
             Request.ADMIN -> "Super Admin"
+            Request.DISABLE -> "Disable ledger lock"
             Request.ENABLE -> "Enable ledger lock"
             Request.UNLOCK -> "Unlock PJ’s Ledger"
         }
@@ -153,17 +162,16 @@ class MainActivity : FragmentActivity() {
                 ThemeMode.Dark -> true
             }
             val allowed = settings.screenshotsAllowed(unlocked, sessionCapture)
+            CapturePolicy(allowed, settings.lock, admin)
             SideEffect {
-                if (android.os.Build.VERSION.SDK_INT >= 33) {
-                    setRecentsScreenshotEnabled(!settings.lock && allowed && !admin)
-                }
-                if (!allowed || admin) window.addFlags(FLAG_SECURE)
-                else window.clearFlags(FLAG_SECURE)
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = !dark
                     isAppearanceLightNavigationBars = !dark
                 }
             }
+            // A device-credential prompt may stop this Activity. Preserve navigation state
+            // across the lock gate, never the authentication or session approval.
+            val destinations = key(recovery.generation) { rememberSaveableStateHolder() }
             PJsLedgerTheme(dark, settings.accent) {
                 RecoveryHost(recovery, !settings.hidden && (!settings.lock || unlocked))
                 if (settings.lock && !unlocked) {
@@ -172,7 +180,7 @@ class MainActivity : FragmentActivity() {
                     LedgerSetup(settings, error, model::setup, { recovery.begin(Task.OPEN) }) { step, navigate ->
                         SetupContent(step, settings.displayName, navigate)
                     }
-                } else key(recovery.generation) {
+                } else destinations.SaveableStateProvider(recovery.generation) {
                     if (admin) SuperAdmin(settings, allowed, { enable ->
                         if (admin && unlocked) {
                             if (settings.lock) sessionCapture = enable else model.setSecure(!enable)
@@ -183,12 +191,25 @@ class MainActivity : FragmentActivity() {
                             setup = { model.setup(true, it) },
                             photo = ::editPhoto,
                             enable = { authenticate(Request.ENABLE) },
-                            disable = { lockSession(); model.setLock(false) },
+                            disable = { authenticate(Request.DISABLE) },
                             admin = { authenticate(Request.ADMIN) }
                         )
                     }
                 }
             }
         }
+    }
+}
+
+// Read all inputs during composition. Reading admin only inside SideEffect would miss
+// dismissal when only the nested dialog recomposes.
+@Composable
+internal fun ComponentActivity.CapturePolicy(allowed: Boolean, locked: Boolean, admin: Boolean) {
+    val capture = allowed && !admin
+    SideEffect {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            setRecentsScreenshotEnabled(capture && !locked)
+        }
+        if (capture) window.clearFlags(FLAG_SECURE) else window.addFlags(FLAG_SECURE)
     }
 }

@@ -2,6 +2,10 @@ package com.pj.ledger
 
 import com.pj.ledger.data.backup.*
 import com.pj.ledger.data.local.entity.*
+import com.pj.ledger.data.repository.EmploymentRecords
+import com.pj.ledger.domain.calculator.*
+import com.pj.ledger.domain.model.Frequency
+import java.time.LocalDate
 import java.util.UUID
 import org.junit.Assert.*
 import org.junit.Test
@@ -23,6 +27,34 @@ class RecoveryTest {
     private val password = UUID.randomUUID().toString()
     private val record = Asset("demo", "Example", AssetKind.CASH, 105, false)
     private val original = empty.copy(assets = listOf(record))
+
+    @Test fun restoredCareerPayrollOutlookAndWorthKeepTheirDistinctBases() {
+        val ledger = original.copy(
+            jobs = listOf(
+                Employment("a", "Studio", "Artist", "2024-01", "2026-05", 5000000),
+                Employment("b", "Studio", "Lead", "2026-06", null, 7000000)
+            ),
+            payroll = listOf(PayrollSettings(loanBalance = 100)),
+            leave = listOf(LeaveGrant("g", "Cover", "2025-01-01", 3, true,
+                taken = 1, paidDays = 1, paidDate = "2026-05-01", paidCents = 20000)),
+            expenses = listOf(Expense("b", "Utility", "Water", 5000, Frequency.MONTHLY))
+        )
+        val restored = Archive.decode(ledger.bytes())
+        val today = LocalDate.of(2026, 6, 1)
+        val records = EmploymentRecords(restored.jobs, restored.payroll.single(), restored.leave, restored.cadences)
+        val months = OverviewInputs(records, emptyList(), restored.expenses, null).outlook(today)
+        val now = months.first()
+        val pay = requireNotNull(now.income.pay)
+        assertEquals(1, records.grants.single().remaining())
+        assertEquals(7000000L, now.income.current!!.totalCompensation(records.grants, today).yearlyCents())
+        assertEquals(7020000L, pay.taxable)
+        assertEquals(100L, pay.compulsory)
+        assertEquals(pay.taxable, pay.takeHome + pay.tax + pay.levy + pay.employee + pay.compulsory + pay.additional)
+        assertEquals(pay.takeHome - 60000L, now.savings!!.yearlyCents())
+        assertTrue(months.drop(1).all { it.income.pay?.cashOut == 0L })
+        assertEquals(now.savings!!.monthlyCents(), months.projectSavings().first().saved!!.monthlyCents())
+        assertEquals(5L, NetWorth(restored.assets, restored.debts, records.settings?.loanBalance).net!!)
+    }
 
     @Test fun legacyArchiveUpgradesButIncompleteNewArchiveFails() {
         val old = original.bytes().decodeToString().replace(",\"deposits\":[]", "")

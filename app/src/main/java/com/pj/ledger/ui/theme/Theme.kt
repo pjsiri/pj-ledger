@@ -32,7 +32,7 @@ data class LedgerColors(
     val chartExtras: List<Color>
 )
 
-private val DefaultPalette = AccentPalette(
+private val WinePalette = AccentPalette(
     lightPrimary = Wine,
     lightOnPrimary = Color.White,
     lightContainer = Color(0xFFF7DDE5),
@@ -130,8 +130,15 @@ private val MonochromePalette = AccentPalette(
     brandBorder = Color(0xFFD6D3D9)
 )
 
+private val DefaultPalette = LavenderPalette.copy(
+    lightPrimary = Color(0xFF543780),
+    darkPrimary = Color(0xFFCCB6FF),
+    darkHero = Color(0xFF49366F)
+)
+
 fun AccentTheme.palette(): AccentPalette = when (this) {
     AccentTheme.Default -> DefaultPalette
+    AccentTheme.Wine -> WinePalette
     AccentTheme.Emerald -> EmeraldPalette
     AccentTheme.Blue -> BluePalette
     AccentTheme.Lavender -> LavenderPalette

@@ -115,6 +115,23 @@ Version 1.12 (14) adds horizontal debt chart scrubbing and removes the redundant
 
 Version 1.13 (15) keeps the theme selector visible and groups Settings into Profile & setup, Security, Backup and recovery, and Data tools. Open one section at a time. Reset is separated from ordinary backup and restore.
 
+### 11.6 · Compact dashboards and screenshot controls
+
+- Summary cards open in place. Overview uses a shared goals list, period menu, career sparkline and expandable planning details. Expenses groups recurring payments in expandable rows. Spending charts use the same category order and palette. Pausing, editing, reviewing due deposits and inspecting history remain explicit actions.
+- Disabling lock requests fresh authentication. The unlocked navigation host stays in place during the preference write. If Android stops the Activity during authentication, the lock gate preserves navigation state separately from session access. Closing Super Admin immediately reapplies the window policy. Setup, locked and admin screens stay protected.
+- API 37 benchmark at 1080 × 2400 and 420 dpi with two goals, three jobs, eight bills and two assets. Maximum scroll in pixels dropped from 5,219 to 497 on Overview, 4,295 to 233 on Expenses and 4,389 to 1,370 on Career. Pay, Net Worth and Debt fitted the viewport with details closed. Checked a smaller 900 × 1700 light layout at 130% font size.
+- Windows build passed with 65 JVM tests, 49 API 37 device tests and 20 lint warnings. Emulator checks covered window flags, a simulated credential handoff, background and foreground transitions, Activity recreation and process relaunch with persisted settings.
+- Samsung checks remain for biometric and device credential prompts, cancellation, actual screenshot capture, Recents previews, background relock and five-minute timeout. No release or schema change.
+
+### 11.5 · Premium dashboard refresh
+
+Working branch redesign after 1.15 (18). The design brief calls this v1.1. Release metadata and signing are unchanged.
+
+- Overview groups spending and saving with net income, links to Career and Net Worth, shows goal progress and charts cumulative projections. Income has Pay, Career, Non-taxable and DIL tabs. Pay separates fortnightly, monthly and annual employment take-home from recurring non-taxable cash. Tap or drag along the payroll ring to inspect deductions. Career groups expandable records on one connected timeline. Other benefit types are outside the current record model.
+- Career compares annual role totals, including marked estimates. Compound growth uses the elapsed months between effective dates when at least a year separates positive endpoints. Editable annual targets are local DataStore display preferences. A missing key uses the suggested ladder, an empty list disables it. These targets do not enter payroll, Room or portable financial archives.
+- Net Worth compares current complete balances with the latest snapshot. Range controls count back from the latest recorded month. No interpolation creates records. Expenses uses active rates and the existing schedule for dated bills. Debt, investments, goals and scenarios share the refreshed styling.
+- Windows build passed with 65 debug unit tests, 47 device tests, zero lint errors and 20 warnings. Tested with fictional records on a disposable API 37 emulator, including a debug APK replacement, dark and light layouts and enlarged text. Physical Galaxy S26+ and release-key upgrade verification remain open.
+
 ### 11.4 · Release readiness
 
 Version 1.14 (16) completes the final pre-release polish and readiness checks:

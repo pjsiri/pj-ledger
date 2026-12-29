@@ -14,11 +14,44 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.pj.ledger.data.local.entity.Employment
 import com.pj.ledger.ui.components.*
+import com.pj.ledger.data.repository.EmploymentRecords
+import com.pj.ledger.domain.calculator.IncomeState
+import com.pj.ledger.ui.income.EmploymentTimeline
+import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
 
 class EmploymentChartTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun timelineKeepsEachRoleExpandableAndMasksCompensation() {
+        val jobs = listOf(
+            Employment("a", "Example", "Assistant", "2024-01", "2025-11", 1000000),
+            Employment("b", "Example", "Analyst", "2026-01", null, 2000000)
+        )
+        val state = IncomeState(EmploymentRecords(jobs, null, emptyList(), emptyList()),
+            emptyList(), LocalDate.of(2026, 6, 1))
+        val hidden = mutableStateOf(false)
+        var opened = false
+        compose.setContent {
+            CompositionLocalProvider(LocalAmountsHidden provides hidden.value) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    EmploymentTimeline(state) { opened = true }
+                }
+            }
+        }
+        compose.onNodeWithText("CURRENT").assertExists()
+        compose.onNodeWithText("Employment gap", substring = true).assertExists()
+        compose.onNodeWithText("Analyst").performClick()
+        compose.onNodeWithText("Edit").performScrollTo().performClick()
+        compose.runOnIdle { assertTrue(opened); hidden.value = true }
+        compose.onNodeWithText("Edit").assertIsNotEnabled()
+        compose.onAllNodes(hasContentDescription("NZD", substring = true), useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithText("Analyst").performScrollTo().performClick()
+        compose.onNodeWithText("Edit").assertDoesNotExist()
+        compose.onNodeWithText("Assistant").performScrollTo().performClick()
+        compose.onNodeWithText("Annual base").assertExists()
+    }
 
     @Test fun steepDragFromLatestMarkerTracksBeforeLifting() {
         lateinit var scroll: androidx.compose.foundation.ScrollState

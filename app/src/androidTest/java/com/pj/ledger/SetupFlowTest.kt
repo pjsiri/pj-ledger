@@ -1,5 +1,6 @@
 package com.pj.ledger
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsActions
@@ -51,7 +52,10 @@ class SetupFlowTest {
                     }, { restore = true }) { step, navigate ->
                         SetupContent(step, state.displayName, navigate)
                     }
-                } else SetupSettings(state) { state = state.copy(setupActive = true, setupStep = it) }
+                } else Column {
+                    // Match the Settings screen so Resume and Edit have distinct touch targets.
+                    SetupSettings(state) { state = state.copy(setupActive = true, setupStep = it) }
+                }
             }
         }
         fun click(label: String) = compose.onNodeWithText(label).performClick()
@@ -66,6 +70,7 @@ class SetupFlowTest {
         click("Skip step")
         click("Finish later")
         click("Resume · Regular expenses")
+        compose.runOnIdle { assertEquals(SetupStep.EXPENSES, state.setupStep) }
         repeat(4) { click("Skip step") }
         compose.onNodeWithText("Example").assertExists()
         compose.onNodeWithText("Display name").performScrollTo().performClick()

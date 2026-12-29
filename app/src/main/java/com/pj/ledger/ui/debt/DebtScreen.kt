@@ -142,13 +142,16 @@ private fun Metric(label: String, cents: Long?) =
 @Composable
 private fun StudentCard(state: DebtState, openIncome: () -> Unit, edit: (DebtDraft) -> Unit) {
     val settings = state.records.jobs.settings
-    Panel("Student loan") {
+    com.pj.ledger.ui.components.DetailCard("Student loan", when {
+        settings == null -> "Set up payroll"
+        settings.loanBalance == null -> "No loan configured"
+        else -> "Outstanding"
+    }, trailing = { com.pj.ledger.ui.components.Amount(settings?.loanBalance, MaterialTheme.typography.titleMedium) }) {
         if (settings == null) {
             Text("Set payroll assumptions in Income to share the balance and repayments.")
             OutlinedButton(openIncome) { Text("Open Income") }
-            return@Panel
+            return@DetailCard
         }
-        Metric("Outstanding", settings.loanBalance)
         if (!LocalAmountsHidden.current) {
             val loan = state.student
             when {
@@ -178,11 +181,18 @@ private fun StudentCard(state: DebtState, openIncome: () -> Unit, edit: (DebtDra
 private fun DebtCard(debt: Debt, plan: RepaymentPlan?, today: LocalDate, edit: () -> Unit) {
     var schedule by remember { mutableStateOf(false) }
     val hidden = LocalAmountsHidden.current
-    Panel(debt.name) {
-        Text(debt.kind.label + if (debt.proposed) " · proposed, excluded from current liabilities" else "")
-        Metric("Outstanding", debt.balance)
+    com.pj.ledger.ui.components.DetailCard(debt.name,
+        debt.kind.label + if (debt.proposed) " · proposed, excluded from current liabilities" else " · outstanding",
+        trailing = { com.pj.ledger.ui.components.Amount(debt.balance, MaterialTheme.typography.titleMedium) }) {
         if (!hidden) {
-            debt.original?.let { Metric("Original principal", it) }
+            debt.original?.let { original ->
+                Metric("Original principal", original)
+                if (original > 0 && debt.balance <= original && !debt.proposed) {
+                    Text("Principal repaid · recorded balance", style = MaterialTheme.typography.labelMedium)
+                    com.pj.ledger.ui.components.AllocationBar(listOf(original - debt.balance, debt.balance),
+                        listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.tertiary))
+                }
+            }
             Text("Annual rate ${BigDecimal.valueOf(debt.rateBps.toLong(), 2)}% · ${debt.frequency.name.lowercase()}")
             Metric("Payment including extras", debt.instalment())
             Text(when {

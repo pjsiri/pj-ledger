@@ -98,6 +98,7 @@ class DebtFlowTest {
             bars.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Today"))
             bars.performTouchInput { click(centerRight) }
             bars.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Month 12"))
+            compose.onNodeWithText("Demo").performScrollTo().performClick()
             compose.onNodeWithText("Repayment schedule").performScrollTo().performClick()
             compose.onNodeWithText("Estimated repayments").assertIsDisplayed()
             compose.onNodeWithText("Close").performClick()

@@ -88,6 +88,7 @@ class LedgerAppTest {
         compose.waitUntil(10000) {
             compose.onAllNodesWithText("Charts and outlook hidden").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("Cash flow").performScrollTo().performClick()
         for (label in listOf("Confirmed non-taxable", "Employment take-home", "Total expenses",
             "Net savings", "Unallocated cash")) {
             compose.onNode(hasText(label) and hasContentDescription("Amount hidden")).assertExists()
@@ -149,11 +150,17 @@ class LedgerAppTest {
         compose.onNodeWithText("PJ’s Ledger").assertIsDisplayed()
         compose.onNode(isSelectable() and hasText("Income")).performClick()
         compose.waitUntil(10000) {
-            compose.onAllNodesWithText("Employment").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Career").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("PJ’s Ledger").assertDoesNotExist()
         compose.onNode(hasText("Income") and hasNoClickAction()).assertIsDisplayed()
-        compose.onNodeWithText("Employment").performClick()
+        compose.onNodeWithText("Week").assertDoesNotExist()
+        compose.onNodeWithText("Month").assertIsSelected()
+        compose.onNodeWithText("Fortnight").performClick().assertIsSelected()
+        compose.onNodeWithText("Year").performClick().assertIsSelected()
+        compose.onNodeWithText("Non-taxable").performClick()
+        compose.onNodeWithText("Add non-taxable income").assertExists()
+        compose.onNodeWithText("Career").performClick()
         compose.onNodeWithContentDescription("Hide amounts").performClick()
         compose.onNodeWithText("Add employment").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Show amounts").performClick()

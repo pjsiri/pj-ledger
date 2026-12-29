@@ -86,7 +86,11 @@ class WorthFlowTest {
             compose.onNodeWithText("History").performClick()
             val chart = hasContentDescription("2024-01 -$2.00, 2024-04 $3.00")
             compose.onNode(chart).performScrollTo().assertIsDisplayed()
-            compose.onNodeWithContentDescription("$5.00 NZD").assertExists()
+            val change = compose.onNodeWithContentDescription("$5.00 NZD")
+            change.assertDoesNotExist()
+            compose.onNode(hasText("2024-04 · includes estimates") and hasClickAction())
+                .performScrollTo().performClick()
+            change.performScrollTo().assertIsDisplayed()
             compose.runOnIdle { hidden.value = true }
             compose.onNode(chart, useUnmergedTree = true).assertDoesNotExist()
         } finally { db.close() }
@@ -116,6 +120,8 @@ class WorthFlowTest {
             compose.onNodeWithText("Asset name").performTextInput("Example cash")
             compose.onNodeWithText("Current value (NZD)").performTextInput("12.34")
             compose.onNodeWithText("Save").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            waitFor("Example cash")
+            compose.onNodeWithText("Example cash").performScrollTo().performClick()
             waitFor("Edit asset")
             compose.onNodeWithText("History").performScrollTo().performClick()
             compose.onNodeWithText("Save snapshot", substring = true).performScrollTo().performClick()

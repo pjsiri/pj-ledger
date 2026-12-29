@@ -87,10 +87,9 @@ fun ScenariosScreen(summary: Boolean = false, monthlyPreview: Boolean = true) {
                 if (row.change in setOf(Change.RATE, Change.RAISE, Change.KIWISAVER)) it.decimalText() + "%"
                 else formatNzd(it)
             }
-            Text(listOfNotNull(row.change.label, value).joinToString(" · "))
             val source = row.source?.let { state.inputs.sources(row.change)?.get(it) }
-            Text(listOfNotNull(source, LocalDate.ofEpochDay(row.effectiveDay).toString()).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall)
+            Text(listOfNotNull(row.change.label, value, source, LocalDate.ofEpochDay(row.effectiveDay).toString())
+                .joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton({ editing = row.id }) { Text("Edit") }
                 ApplyScenarioButton(model, row)
@@ -152,7 +151,9 @@ private fun ComparisonCard(pair: Comparison, monthly: Boolean, summary: Boolean)
     fun Long?.annual() = this?.let { AnnualRate.of(it, Frequency.YEARLY) }.amount()
     LedgerCard {
         var details by rememberSaveable { mutableStateOf(false) }
-            if (!summary) IncomeBars(a.flow.income.net.amount(), b.flow.income.net.amount(), monthly)
+        if (!summary) Disclosure("Net income comparison") {
+            IncomeBars(a.flow.income.net.amount(), b.flow.income.net.amount(), monthly)
+        }
             HorizontalDivider()
             SideBySide("Current", "With changes")
             Metric("Net savings", a.flow.savings.amount(), b.flow.savings.amount())
@@ -194,6 +195,14 @@ private fun Metric(label: String, before: Long?, after: Long?, lower: Boolean = 
     Text(label, style = MaterialTheme.typography.labelLarge)
     SideBySide(before?.let(::formatNzd) ?: "—", after?.let(::formatNzd) ?: "—")
     if (before != null && after != null && before != after) {
+        if (before >= 0 && after >= 0) {
+            val largest = maxOf(before, after)
+            for ((index, amount) in listOf(before, after).withIndex()) {
+                com.pj.ledger.ui.components.AllocationBar(listOf(amount, largest - amount),
+                    listOf(if (index == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                        MaterialTheme.colorScheme.surfaceVariant))
+            }
+        }
         val delta = runCatching { Math.subtractExact(after, before) }.getOrNull()
         val direction = if (after > before) "↑ " else "↓ "
         Text(direction + (delta?.let(::formatNzd) ?: "Outside range"),

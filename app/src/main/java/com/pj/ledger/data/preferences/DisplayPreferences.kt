@@ -23,7 +23,7 @@ enum class AccentTheme(val label: String) {
     Lavender("Lavender"),
     Rose("Rose"),
     Amber("Amber"),
-    Monochrome("Monochrome")
+    Monochrome("Monochrome"), Wine("Wine")
 }
 
 enum class SetupStep(val title: String) {
@@ -71,6 +71,18 @@ class DisplayPreferences(context: Context) {
             prefs[stepKey] = step.name
             if (name != null) prefs[nameKey] = name.trim().take(50)
         }
+    }
+
+    // Local presentation targets in cents. Missing uses defaults, empty disables them.
+    private val targets = stringPreferencesKey("career_targets")
+    val milestones = store.data.map { prefs ->
+        prefs[targets]?.split(',')?.mapNotNull { it.toLongOrNull() }
+            ?: (50_000L..200_000L step 25_000L).map { it * 100 }
+    }
+
+    suspend fun saveMilestones(values: List<Long>) {
+        require(values.all { it > 0 })
+        store.edit { it[targets] = values.distinct().sorted().joinToString(",") }
     }
 
     val settings = store.data.onStart { initialiseSetup() }.map { prefs ->

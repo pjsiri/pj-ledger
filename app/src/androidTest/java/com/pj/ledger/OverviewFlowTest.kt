@@ -60,7 +60,9 @@ class OverviewFlowTest {
                 compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
             }
             waitFor("Savings rate  60.0%")
+            compose.onNodeWithText("Spending by category").performScrollTo().performClick()
             compose.onNode(hasText("Known costs · monthly") and hasContentDescription("$40.00 NZD")).assertExists()
+            compose.onNodeWithText("Monthly").performScrollTo().performClick()
             compose.onNode(hasText("Yearly") and hasClickAction()).performClick()
             compose.onNode(hasText("Known costs · yearly") and hasContentDescription("$480.00 NZD")).assertExists()
             for (label in listOf("Net savings", "Unallocated cash")) {
@@ -69,13 +71,14 @@ class OverviewFlowTest {
             compose.onNodeWithContentDescription("Spending breakdown.", substring = true)
                 .performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.9f, center.y)) }
             compose.onNodeWithText("Edit Water ›").assertExists()
-            compose.onNodeWithText("Spending by category").performScrollTo().performTouchInput { click() }
+            compose.onNodeWithText("Known costs · yearly").performScrollTo().performTouchInput { click() }
             compose.onNodeWithText("Edit Water ›").assertDoesNotExist()
             val ring = compose.onNodeWithContentDescription("Spending breakdown.", substring = true)
             ring.performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.9f, center.y)) }
             compose.onNodeWithText("Edit Water ›").assertExists()
             ring.performTouchInput { click(center) }
             compose.onNodeWithText("Edit Water ›").assertDoesNotExist()
+            compose.onNodeWithText("Cash flow").performScrollTo().performClick()
             compose.onNodeWithText("Set contributions").performScrollTo().performClick()
             compose.onNodeWithText("Investments").performTextInput("10")
             compose.onNodeWithText("Cash savings").performTextInput("5")

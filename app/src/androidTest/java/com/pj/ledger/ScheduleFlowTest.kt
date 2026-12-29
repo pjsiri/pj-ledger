@@ -55,11 +55,13 @@ class ScheduleFlowTest {
                 }
             }
         }
-        compose.onNodeWithText("Review due deposits (1)").performClick()
+        compose.onNodeWithText("Needs attention", substring = true).performClick()
+        compose.onAllNodesWithText("Review due deposits (1)").onLast().performScrollTo().performClick()
+        compose.onNodeWithText("Next 30 days").performScrollTo().performClick()
         compose.onNodeWithText("Fictional bill").assertExists()
         compose.onNodeWithText("Monthly snapshot", substring = true).assertExists()
         compose.runOnIdle { assertTrue(opened); hidden.value = true }
-        compose.onNodeWithText("Needs attention").assertDoesNotExist()
+        compose.onNodeWithText("Needs attention", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Fictional bill").assertDoesNotExist()
         compose.onAllNodes(hasContentDescription("NZD", substring = true), useUnmergedTree = true).assertCountEquals(0)
     }

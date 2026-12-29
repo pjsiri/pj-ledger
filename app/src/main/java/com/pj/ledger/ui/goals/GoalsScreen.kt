@@ -82,56 +82,57 @@ fun GoalsScreen(summary: Boolean = false, investmentsOnly: Boolean = false, open
         }
     }
     if (visible.isEmpty() && (summary || investmentsOnly)) return
-    if (summary || investmentsOnly) {
-        Text(if (investmentsOnly) "Investment goals" else "Savings goals", style = MaterialTheme.typography.titleMedium)
+    if (investmentsOnly) {
+        Text("Investment goals", style = MaterialTheme.typography.titleMedium)
     }
     if (!summary && !investmentsOnly) {
         AddEntryButton("Add goal") { editing = "" }
         if (receipts.isNotEmpty()) DepositHistory(receipts)
     }
     if (visible.isEmpty()) EmptyHint("No goals yet", "Set a target and enter your progress or link an existing balance.")
-    for (goal in visible) {
-        val last = receipts.filter { it.goalId == goal.id }.maxOfOrNull { it.dueDay }
-        val row = GoalProgress(goal, worth, today, last)
-        val due = goal.nextDeposit(last)
-        val portfolio = !investmentsOnly && goal.isPortfolio(worth)
-        LedgerCard(onClick = {
-            if (portfolio) openInvestments() else editing = goal.id
-        }) {
-            Text(goal.name, style = MaterialTheme.typography.titleMedium)
-            Text((row.balance?.let(::formatNzd) ?: "Unknown") + " of " + formatNzd(goal.target))
-            row.percent?.let { pct ->
-                LinearProgressIndicator(progress = { (pct.toFloat() / 100).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                Text("$pct% · " + if (row.remaining == 0L) "Reached" else formatNzd(requireNotNull(row.remaining)) + " left")
-            }
-            if (goal.assetId != null) Text(row.asset?.let { it.name + if (it.estimated) " · estimated" else "" }
-                ?: "Linked asset outside current net worth")
-            if (summary && portfolio) Text("View investments ›", color = MaterialTheme.colorScheme.primary)
-            if (!portfolio && !investmentsOnly) {
-                if (goal.assetId == null) {
-                    TextButton({ balanceId = goal.id }) { Text("Edit current balance") }
-                } else row.asset?.let { asset ->
-                    TextButton({ balances.edit(AssetDraft(asset)) }) { Text("Edit current balance") }
-                }
-            }
-            if (due != null && (!summary || due <= today)) {
-                Text((if (due < today) "Overdue" else "Next deposit") + " · $due · " + formatNzd(goal.contribution))
-                if (due <= today) {
-                    TextButton({ pending = PendingDeposit(goal, due, row.balance, row.asset?.name) }) {
-                        Text("Review deposit")
+    if (visible.isNotEmpty()) LedgerCard {
+        visible.forEachIndexed { index, goal ->
+            val last = receipts.filter { it.goalId == goal.id }.maxOfOrNull { it.dueDay }
+            val row = GoalProgress(goal, worth, today, last)
+            val due = goal.nextDeposit(last)
+            if (index > 0) HorizontalDivider()
+            key(goal.id) {
+                Disclosure(goal.name, (row.balance?.let(::formatNzd) ?: "Unknown") + " of " + formatNzd(goal.target) +
+                    (if (row.asset?.estimated == true) " · estimated" else "") +
+                    (if (due != null && due <= today) " · deposit due" else ""),
+                    trailing = { row.percent?.let { Text("$it%") } }) {
+                    row.remaining?.let { Text(if (it == 0L) "Reached" else formatNzd(it) + " remaining") }
+                    if (!summary) goal.targetDay?.let { Text("Target date · " + LocalDate.ofEpochDay(it)) }
+                    if (row.remaining != 0L) Text("Estimated completion · " + (row.completion ?: "Unavailable"))
+                    if (goal.assetId != null) Text(row.asset?.name ?: "Linked asset outside current net worth")
+                    val portfolio = !investmentsOnly && goal.isPortfolio(worth)
+                    if (portfolio) TextButton(openInvestments) { Text("View investments ›") }
+                    if (!summary || !portfolio) TextButton({ editing = goal.id }) { Text("Edit goal") }
+                    if (!portfolio && !investmentsOnly) {
+                        if (goal.assetId == null) TextButton({ balanceId = goal.id }) { Text("Edit current balance") }
+                        else row.asset?.let { asset ->
+                            TextButton({ balances.edit(AssetDraft(asset)) }) { Text("Edit current balance") }
+                        }
+                    }
+                    if (due != null && (!summary || due <= today)) {
+                        Text((if (due < today) "Overdue" else "Next deposit") + " · $due · " + formatNzd(goal.contribution))
+                        if (due <= today) {
+                            TextButton({ pending = PendingDeposit(goal, due, row.balance, row.asset?.name) }) { Text("Review deposit") }
+                        }
+                        if (!summary) {
+                            row.projectedThrough(today.plusMonths(12).minusDays(1))?.let {
+                                Text("In 12 months · " + formatNzd(it))
+                            }
+                            Text("From today’s balance, excluding overdue deposits and growth.",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
-                if (!summary) {
-                    val projected = row.projectedThrough(today.plusMonths(12).minusDays(1))
-                    if (projected != null) Text("In 12 months · " + formatNzd(projected))
-                    Text("From today’s balance, excluding overdue deposits and growth.",
-                        style = MaterialTheme.typography.bodySmall)
+                row.percent?.let { pct ->
+                    LinearProgressIndicator(progress = { (pct.toFloat()/100).coerceIn(0f,1f) },
+                        modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant)
                 }
-            }
-            if (!summary) {
-                goal.targetDay?.let { Text("Target date · " + LocalDate.ofEpochDay(it)) }
-                if (row.remaining != 0L) Text("Estimated completion · " + (row.completion ?: "Unavailable"))
-                TextButton({ editing = goal.id }) { Text("Edit goal") }
             }
         }
     }

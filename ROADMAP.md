@@ -142,6 +142,8 @@ Working branch redesign after 1.15 (18). The design brief calls this v1.1. Relea
 
 ### 11.4 · Release readiness
 
+After v1.15, Gradle version constraints address nine Dependabot alerts in the Android Gradle plugin, lint and Room compiler dependencies. The app runtime dependency graph and published v1.15 files are unchanged.
+
 Version 1.14 (16) completes the final pre-release polish and readiness checks:
 
 - Added a persistent accent colour picker in Settings → Appearance preserving the original wine/burgundy theme as `Default` plus `Emerald`, `Blue`, `Lavender`, `Rose`, `Amber`, and `Monochrome` presets. Centralised theme tokens in `ui/theme/` with WCAG AA contrast checks, invariant semantic colours (income teal, expense/warning amber, error red), and explicit `primaryContainer`/`onPrimaryContainer`/`surfaceContainerLow` mappings.

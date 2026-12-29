@@ -45,6 +45,16 @@ room {
 }
 
 dependencies {
+    // Lint and Room's compiler resolve separately from the Gradle plugin classpath.
+    constraints {
+        add("androidLintTool", libs.tooling.bcprov)
+        add("androidLintTool", libs.tooling.bcpkix)
+        add("androidLintTool", libs.tooling.guava)
+        add("androidLintTool", libs.tooling.httpclient)
+        add("androidLintTool", libs.tooling.lang)
+        add("ksp", libs.tooling.guava)
+    }
+
     implementation(libs.serialization.json)
     implementation(libs.biometric)
     // Keep Fragment explicit for the Activity Result and biometric flows.

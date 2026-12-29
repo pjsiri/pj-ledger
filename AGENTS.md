@@ -13,6 +13,8 @@ The roadmap describes planned behaviour, not permission to implement every phase
 
 ## Engineering
 
+Keep build-tool security constraints off app runtime classpaths. When updating AGP or Room, remove constraints that the upstream tools now satisfy and verify the resolved plugin, lint and KSP versions.
+
 Keep application ID and namespace `com.pj.ledger`, minimum API 28. Use one `:app` module, one activity, Kotlin, Compose, Material 3, Navigation Compose, MVVM, coroutines and StateFlow. Use stable compatible official libraries where practical, Gradle Kotlin DSL and the existing version catalog. Start with manual dependency injection. Justify any framework by concrete benefit.
 
 Create packages as needed under `com.pj.ledger`:

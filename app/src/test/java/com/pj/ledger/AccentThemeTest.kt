@@ -18,18 +18,20 @@ class AccentThemeTest {
         return (bright + 0.05) / (dark + 0.05)
     }
 
-    @Test fun defaultSettingsPreserveOriginalTheme() {
+    @Test fun defaultUsesVioletAndOriginalWineRemainsAvailable() {
         val settings = DisplaySettings(ThemeMode.System, hidden = false)
         assertEquals(AccentTheme.Default, settings.accent)
 
         val light = colorSchemeFor(darkTheme = false, accent = AccentTheme.Default)
-        assertEquals(Wine, light.primary)
+        assertEquals(Color(0xFF543780), light.primary)
+        assertEquals(Wine, colorSchemeFor(false, AccentTheme.Wine).primary)
         assertEquals(Color.White, light.onPrimary)
         assertEquals(Teal, light.secondary)
         assertEquals(Amber, light.tertiary)
 
         val dark = colorSchemeFor(darkTheme = true, accent = AccentTheme.Default)
-        assertEquals(Rose, dark.primary)
+        assertEquals(Color(0xFFCCB6FF), dark.primary)
+        assertEquals(Rose, colorSchemeFor(true, AccentTheme.Wine).primary)
         assertEquals(DarkTeal, dark.secondary)
         assertEquals(DarkAmber, dark.tertiary)
     }
@@ -42,7 +44,8 @@ class AccentThemeTest {
             AccentTheme.Lavender,
             AccentTheme.Rose,
             AccentTheme.Amber,
-            AccentTheme.Monochrome
+            AccentTheme.Monochrome,
+            AccentTheme.Wine
         )
         assertEquals(expected, AccentTheme.entries.toSet())
         for (darkMode in listOf(false, true)) {

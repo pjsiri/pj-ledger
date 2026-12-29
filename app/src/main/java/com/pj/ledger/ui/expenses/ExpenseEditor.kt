@@ -68,10 +68,14 @@ internal fun ExpenseEditor(form: ExpenseDraft, categories: List<String>, model: 
                         Checkbox(form.paused, { form.paused = it })
                         Text("Paused")
                     }
-                    Text("Optional dates · YYYY-MM-DD, inclusive")
-                    Field("Start date", form.start) { form.start = it }
-                    Field("End date", form.end) { form.end = it }
-                    Field("Notes (optional)", form.notes) { form.notes = it }
+                    var more by remember { mutableStateOf(form.start.isNotBlank() || form.end.isNotBlank() || form.notes.isNotBlank()) }
+                    TextButton({ more = !more }) { Text(if (more) "Hide dates and notes" else "Add dates or notes ›") }
+                    if (more) {
+                        Text("Optional dates · YYYY-MM-DD, inclusive")
+                        Field("Start date", form.start) { form.start = it }
+                        Field("End date", form.end) { form.end = it }
+                        Field("Notes (optional)", form.notes) { form.notes = it }
+                    }
                     if (form.original != null) {
                         TextButton({ deleting = true }, enabled = !model.busy) {
                             Text("Delete expense", color = MaterialTheme.colorScheme.error)

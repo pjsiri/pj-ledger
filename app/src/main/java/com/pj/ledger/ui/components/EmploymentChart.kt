@@ -162,8 +162,12 @@ internal fun EmploymentChart(jobs: List<Employment>, gross: Boolean, month: Stri
         Text(job.employer, style = MaterialTheme.typography.titleMedium)
         if (!job.title.isPlaceholderTitle()) Text(job.title, style = MaterialTheme.typography.bodyMedium)
         Text(label(job.start) + " – " + (job.end?.let(::label) ?: "Present") +
-            if (job.estimated) " · Estimated" else " · Recorded")
+            if (job.estimated) " · Estimated annualised pay" else " · Recorded")
         Amount(amounts[active], MaterialTheme.typography.headlineSmall)
+        val other = if (gross) AnnualRate.of(job.salary, Frequency.YEARLY) else job.totalCompensation(grants, today)
+        val otherAmount = if (monthly) other.monthlyCents() else other.yearlyCents()
+        if (otherAmount != amounts[active]) LedgerMetric(if (gross) "Base salary" else "Total compensation", otherAmount)
+        else if (gross) Text("Base salary equals total compensation")
         val components = buildList {
             add("Base salary")
             if (gross) {
@@ -175,6 +179,7 @@ internal fun EmploymentChart(jobs: List<Employment>, gross: Boolean, month: Stri
         }
         Text((if (monthly) "Monthly average" else "Annual rate") + " · " + components.joinToString(" + "))
         if (active > 0) {
+            growth(amounts[active], amounts[active - 1])?.let { Text("$it vs previous record") }
             val delta = amounts[active] - amounts[active - 1]
             Text((if (delta > 0) "+" else "") + formatNzd(delta) + " from previous role",
                 style = MaterialTheme.typography.labelLarge,

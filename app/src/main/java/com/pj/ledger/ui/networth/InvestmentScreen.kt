@@ -35,13 +35,20 @@ internal fun InvestmentScreen() {
             accounts.any { it.cents == null } -> Text("Enter missing balances to see your portfolio total.")
             else -> Amount(accounts.sumOf { requireNotNull(it.cents) }, MaterialTheme.typography.headlineMedium)
         }
-        Text("These accounts share their balances with Net Worth. Goal targets are excluded.")
+        Text("Recorded assets · shared with Net Worth. Goal targets are excluded.")
+        if (accounts.size > 1 && accounts.all { it.cents != null }) {
+            Disclosure("Asset allocation") {
+                AllocationRing(accounts.groupBy { it.kind }.map { (kind, rows) ->
+                    kind.label to rows.sumOf { requireNotNull(it.cents) }
+                })
+            }
+        }
     }
     accounts.forEach { asset ->
         LedgerCard(onClick = { model.edit(AssetDraft(asset)) }) {
-            Text(asset.name, style = MaterialTheme.typography.titleMedium)
+            LedgerMetric(asset.name, asset.cents)
             Text(asset.kind.label + if (asset.estimated) " · estimated" else "")
-            if (asset.cents == null) Text("Enter balance ›") else Amount(asset.cents, MaterialTheme.typography.titleLarge)
+            if (asset.cents == null) Text("Enter balance ›")
         }
     }
     AddEntryButton("Add investment") { model.edit(AssetDraft().apply { kind = AssetKind.INVESTMENT }) }

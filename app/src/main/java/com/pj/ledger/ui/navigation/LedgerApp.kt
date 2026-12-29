@@ -1,6 +1,7 @@
 package com.pj.ledger.ui.navigation
 
 import androidx.compose.animation.core.tween
+import kotlinx.coroutines.launch
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -79,17 +80,30 @@ fun LedgerApp(
         }
     }
 
+    var incomeTab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    val positions = tabs.associateWith { rememberScrollState() }
+    val scope = rememberCoroutineScope()
+    fun openIncome(index: Int) {
+        incomeTab = index
+        scope.launch { positions.getValue(Page.Income).scrollTo(0) }
+        openTab(Page.Income)
+    }
     val selections = remember { ChartSelections() }
     CompositionLocalProvider(LocalAmountsHidden provides settings.hidden, LocalChartSelections provides selections) {
         Scaffold(
             modifier = Modifier.dismissChartsOnTap(selections),
             bottomBar = {
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
                     tabs.forEach { tab ->
                         NavigationBarItem(
                             selected = page == tab || (tab == Page.More && page in extras),
                             onClick = { if (tab != page) openTab(tab) },
                             icon = { GlyphIcon(tab.icon) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.secondary,
+                                selectedTextColor = MaterialTheme.colorScheme.secondary,
+                                indicatorColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)
+                            ),
                             label = { TabLabel(tab) }
                         )
                     }
@@ -103,7 +117,7 @@ fun LedgerApp(
                 .fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
                 Page.entries.forEach { screen ->
                     composable(screen.name) {
-                        val scroll = rememberScrollState()
+                        val scroll = positions[screen] ?: rememberScrollState()
                         Column(Modifier.fillMaxSize()) {
                             if (screen != Page.More) PageHeader(screen, scroll, settings.hidden, toggleVisibility) { nav.popBackStack() }
                             PageContent(scroll, screen == Page.More) {
@@ -113,11 +127,12 @@ fun LedgerApp(
                                     Page.Overview -> com.pj.ledger.ui.overview.OverviewScreen(
                                         openInvestments = { nav.navigate(Page.Investments.name) },
                                         openWorth = { openTab(Page.Worth) },
-                                        openIncome = { openTab(Page.Income) },
+                                        openIncome = { openIncome(0) },
+                                        openCareer = { openIncome(1) },
                                         openGoals = { openTab(Page.More); nav.navigate(Page.Goals.name) },
                                         openDebt = { openTab(Page.More); nav.navigate(Page.Debt.name) }
                                     )
-                                    Page.Income -> com.pj.ledger.ui.income.IncomeScreen()
+                                    Page.Income -> com.pj.ledger.ui.income.IncomeScreen(incomeTab) { incomeTab = it }
                                     Page.Expenses -> com.pj.ledger.ui.expenses.ExpensesScreen()
                                     Page.Worth -> com.pj.ledger.ui.networth.NetWorthScreen {
                                         openTab(Page.More)
@@ -125,7 +140,7 @@ fun LedgerApp(
                                     }
                                     Page.Goals -> com.pj.ledger.ui.goals.GoalsScreen(openInvestments = { nav.navigate(Page.Investments.name) })
                                     Page.Investments -> com.pj.ledger.ui.networth.InvestmentScreen()
-                                    Page.Debt -> com.pj.ledger.ui.debt.DebtScreen { openTab(Page.Income) }
+                                    Page.Debt -> com.pj.ledger.ui.debt.DebtScreen { openIncome(0) }
                                     Page.More -> {
                                         if (!settings.hidden) com.pj.ledger.ui.settings.ProfileHeader(settings) {
                                             nav.navigate(Page.Settings.name) { launchSingleTop = true }
@@ -147,7 +162,7 @@ fun LedgerApp(
     }
 }
 
-private const val COLLAPSE_DP = 20
+private const val COLLAPSE_DP = 10
 
 @Composable
 private fun collapseFraction(scroll: ScrollState): Float {
@@ -168,8 +183,8 @@ private fun PageHeader(
     val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth()
         .background(androidx.compose.ui.graphics.lerp(colors.background, colors.surface, fraction))
-        .heightIn(min = (76 - COLLAPSE_DP * fraction).dp)
-        .padding(start = if (page in extras) 4.dp else 20.dp, end = 8.dp),
+        .heightIn(min = (58 - COLLAPSE_DP * fraction).dp)
+        .padding(start = if (page in extras) 4.dp else 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (page in extras) {
             IconButton(onClick = back, modifier = Modifier.semantics {
@@ -200,8 +215,8 @@ private fun PageContent(scroll: ScrollState, profilePage: Boolean, content: @Com
     // Keep the scroll range stable as the header gives space back to the page.
     val collapse = if (profilePage) 0.dp else COLLAPSE_DP.dp * collapseFraction(scroll)
     Column(Modifier.fillMaxSize().verticalScroll(scroll)
-        .padding(start = 20.dp, end = 20.dp, top = if (profilePage) 20.dp else 4.dp, bottom = 24.dp + collapse),
-        verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+        .padding(start = 16.dp, end = 16.dp, top = if (profilePage) 12.dp else 2.dp, bottom = 16.dp + collapse),
+        verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
 
 @Composable

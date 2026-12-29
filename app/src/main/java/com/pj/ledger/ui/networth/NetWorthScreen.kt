@@ -1,14 +1,10 @@
 package com.pj.ledger.ui.networth
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -18,7 +14,6 @@ import com.pj.ledger.LedgerApplication
 import com.pj.ledger.data.local.entity.*
 import com.pj.ledger.data.repository.WorthRecords
 import com.pj.ledger.ui.components.*
-import com.pj.ledger.ui.theme.LocalLedgerColors
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
@@ -40,56 +35,65 @@ internal fun WorthContent(records: WorthRecords, model: WorthViewModel, summaryO
     val worth = records.current
     val hidden = LocalAmountsHidden.current
     val history = records.history
-    val card = if (summaryOnly) Modifier.clickable(onClickLabel = "Open Net Worth", onClick = openWorth) else Modifier
-    val ledgerColors = LocalLedgerColors.current
-    Surface(card.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = ledgerColors.hero, contentColor = ledgerColors.onHero) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Current net worth", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            if (worth.hasRecords) Amount(worth.knownNet, MaterialTheme.typography.displaySmall)
-            when {
-                !worth.hasRecords -> Text("Add an asset or a current liability to begin.")
-                worth.missing > 0 -> Text("Incomplete · ${worth.missing} missing " + if (worth.missing == 1) "balance excluded" else "balances excluded")
-                worth.estimated -> Text("Includes estimated values")
-            }
-            if (summaryOnly) Text(if (worth.missing > 0) "Complete balances ›" else "View net worth ›")
-            if (!summaryOnly && worth.hasRecords) {
-                HorizontalDivider(color = ledgerColors.onHero.copy(alpha = 0.25f))
-                Metric(if (worth.missing > 0) "Known assets" else "Total assets", worth.knownAssets)
-                Metric("Total liabilities", worth.totalLiabilities)
-                if (worth.propertyEquity != null) Metric("Property equity", worth.propertyEquity)
-                if (worth.net != null) history.lastOrNull()?.let { last ->
-                    Metric("Change since ${last.month}", worth.net?.let { change(it, last.net()) })
+    if (summaryOnly) {
+        LedgerCard(onClick = openWorth) {
+            Stat(if (worth.missing > 0) "Incomplete net worth" else "Current net worth", worth.knownNet.takeIf { worth.hasRecords })
+        }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text("Current net worth", Modifier.semantics { heading() }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (worth.hasRecords) Amount(worth.knownNet, MaterialTheme.typography.displaySmall)
+        when {
+            !worth.hasRecords -> Text("Add an asset or a current liability to begin.")
+            worth.missing > 0 -> Text("Incomplete · ${worth.missing} missing " + if (worth.missing == 1) "balance excluded" else "balances excluded")
+            worth.estimated -> Text("Includes estimated values")
+        }
+        if (!hidden) worth.net?.let { current ->
+            history.lastOrNull()?.let { last ->
+                val delta = change(current, last.net())
+                if (delta != null) {
+                    val pct = growth(current, last.net())?.let { " ($it)" }.orEmpty()
+                    Text((if (delta > 0) "+" else "") + formatNzd(delta) + pct + " since " + last.month,
+                        color = if (delta < 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary)
                 }
             }
         }
     }
-    if (summaryOnly) return
+    if (worth.hasRecords) {
+        MetricPair(first = { modifier ->
+            LedgerCard(modifier = modifier) {
+                Stat(if (worth.missing > 0) "Known assets" else "Total assets", worth.knownAssets, color = MaterialTheme.colorScheme.secondary)
+            }
+        }, second = { modifier ->
+            LedgerCard(modifier = modifier) {
+                Stat("Total liabilities", worth.totalLiabilities, color = MaterialTheme.colorScheme.tertiary)
+            }
+        })
+        if (worth.propertyEquity != null) Metric("Property equity", worth.propertyEquity)
+    }
     if (hidden) Text("Show amounts to edit balances and view history.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         AddEntryButton("Add asset", enabled = !hidden && !model.busy) { model.edit(AssetDraft()) }
         OutlinedButton(openDebt) { Text("Manage debts") }
     }
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("Assets", "Liabilities", "History").forEachIndexed { index, name ->
-            FilterChip(tab == index, { tab = index }, { Text(name) })
-        }
-    }
+    Switcher(listOf("Assets", "Liabilities", "History"), tab) { tab = it }
     if (model.draft == null) model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     when (tab) {
         0 -> {
             if (worth.currentAssets.isNotEmpty()) {
                 Breakdown("Asset allocation", worth.assetGroups.mapKeys { it.key.label }, worth.totalAssets)
             }
-            for (asset in worth.assets) {
-                Panel(asset.name) {
-                    Text(asset.kind.label + " · " + when {
-                        !worth.included(asset) -> "Ownership pending · excluded"
-                        asset.cents == null -> "Value missing"
-                        asset.estimated -> "Estimated"
-                        else -> "Confirmed"
-                    })
-                    Metric("Current value", asset.cents)
+            for (asset in worth.assets) key(asset.id) {
+                val status = when {
+                    !worth.included(asset) -> "Ownership pending · excluded"
+                    asset.cents == null -> "Value missing"
+                    asset.estimated -> "Estimated"
+                    else -> "Confirmed"
+                }
+                DetailCard(asset.name, asset.kind.label + " · " + status,
+                    trailing = { Amount(asset.cents, MaterialTheme.typography.titleSmall) }) {
                     asset.mortgageId?.let { id ->
                         Text("Mortgage · " + worth.debts.first { it.id == id }.name)
                     }
@@ -133,14 +137,11 @@ private fun Panel(title: String, body: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun Breakdown(title: String, groups: Map<String, Long?>, total: Long?) {
     val hidden = LocalAmountsHidden.current
-    Panel(title) {
-        for ((name, amount) in groups) {
-            Metric(name, amount)
-            if (!hidden && amount != null && total != null && total > 0L) {
-                LinearProgressIndicator(progress = { (amount.toDouble() / total).toFloat() },
-                    modifier = Modifier.fillMaxWidth().height(7.dp), color = MaterialTheme.colorScheme.secondary)
-            }
-        }
+    DetailCard(title, "${groups.size} categories") {
+        if (!hidden && total != null && total > 0 && groups.values.all { it != null }) {
+            AllocationRing(groups.map { it.key to requireNotNull(it.value) })
+            groups.filterValues { it == 0L }.forEach { (name,amount) -> Metric(name, amount) }
+        } else groups.forEach { (name,amount) -> Metric(name, amount) }
     }
 }
 
@@ -159,8 +160,8 @@ private fun History(records: WorthRecords, model: WorthViewModel) {
     }
     for (i in history.indices.reversed()) {
         val row = history[i]
-        Panel(row.month + if (row.estimated) " · includes estimates" else "") {
-            Metric("Net worth", row.net())
+        DetailCard(row.month + if (row.estimated) " · includes estimates" else "", "Net worth",
+            trailing = { Amount(row.net(), MaterialTheme.typography.titleSmall) }) {
             if (i > 0) Metric("Change from previous", change(row.net(), history[i - 1].net()))
             Metric("Assets", row.assets)
             Metric("Liabilities", row.liabilities)
@@ -178,30 +179,23 @@ private fun History(records: WorthRecords, model: WorthViewModel) {
 
 @Composable
 private fun Trend(rows: List<WorthSnapshot>) {
-    val color = MaterialTheme.colorScheme.secondary
-    val axis = MaterialTheme.colorScheme.outlineVariant
-    val first = YearMonth.parse(rows.first().month)
-    val months = rows.map { ChronoUnit.MONTHS.between(first, YearMonth.parse(it.month)) }
-    val lastMonth = months.last()
-    val low = rows.minOf { it.net() }.toBigInteger()
-    val range = rows.maxOf { it.net() }.toBigInteger() - low
-    val description = rows.joinToString { it.month + " " + formatNzd(it.net()) }
-    Text("Net worth trend", style = MaterialTheme.typography.titleSmall)
-    Canvas(Modifier.fillMaxWidth().height(148.dp).padding(8.dp).semantics { contentDescription = description }) {
-        val points = rows.mapIndexed { i, row ->
-            val part = if (range.signum() == 0) 0.5f else
-                ((row.net().toBigInteger() - low).toDouble() / range.toDouble()).toFloat()
-            val x = if (lastMonth == 0L) 0.5f else months[i].toFloat() / lastMonth.toFloat()
-            Offset(size.width * x, size.height * (1f - part))
-        }
-        drawLine(axis, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
-        points.zipWithNext().forEach { (a, b) -> drawLine(color, a, b, 3.dp.toPx()) }
-        points.forEach { drawCircle(color, 4.dp.toPx(), it) }
+    var range by rememberSaveable { mutableIntStateOf(4) }
+    var measure by rememberSaveable { mutableIntStateOf(0) }
+    Text("Recorded snapshots · ending ${rows.last().month}", style = MaterialTheme.typography.titleSmall)
+    Switcher(listOf("1M", "3M", "6M", "1Y", "All"), range) { range = it }
+    Switcher(listOf("Net worth", "Assets", "Liabilities"), measure) { measure = it }
+    val end = YearMonth.parse(rows.last().month)
+    val limit = listOf(1,3,6,12,Int.MAX_VALUE)[range]
+    val data = rows.filter { ChronoUnit.MONTHS.between(YearMonth.parse(it.month), end) <= limit }
+    val values = data.map { when (measure) {
+        1 -> it.assets
+        2 -> it.liabilities
+        else -> it.net()
+    } }
+    val description = data.indices.joinToString { data[it].month + " " + formatNzd(values[it]) }
+    Column(Modifier.semantics { contentDescription = description }) {
+        Series(data.map { it.month + if (it.estimated) " · estimated" else "" }, values,
+            data.map { ChronoUnit.MONTHS.between(end, YearMonth.parse(it.month)) })
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(rows.first().month)
-        if (rows.size > 1) Text(rows.last().month)
-    }
-    if (rows.size == 1) Text("Save another monthly snapshot to see your trend.",
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (data.size == 1) Text("One snapshot in this range.", style = MaterialTheme.typography.bodySmall)
 }

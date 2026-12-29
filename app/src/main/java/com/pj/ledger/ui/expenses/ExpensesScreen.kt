@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import com.pj.ledger.ui.components.AddEntryButton
-import com.pj.ledger.ui.components.EmptyHint
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -19,10 +17,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pj.ledger.LedgerApplication
 import com.pj.ledger.data.local.entity.Expense
 import com.pj.ledger.domain.calculator.*
-import com.pj.ledger.ui.components.Amount
-import com.pj.ledger.ui.components.formatNzd
-import com.pj.ledger.ui.components.LocalAmountsHidden
-import com.pj.ledger.ui.theme.LocalLedgerColors
+import com.pj.ledger.ui.components.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import java.time.LocalDate
 
 @Composable
@@ -42,32 +39,49 @@ internal fun ExpenseContent(model: ExpenseViewModel) {
     }
     val hidden = LocalAmountsHidden.current
     var monthly by rememberSaveable { mutableStateOf(true) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(monthly, { monthly = true }, { Text("Monthly") })
-        FilterChip(!monthly, { monthly = false }, { Text("Yearly") })
-    }
+
     val plan = state.plan
-    val ledgerColors = LocalLedgerColors.current
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = ledgerColors.hero,
-        contentColor = ledgerColors.onHero) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (plan.total.missing == 0) "Active expenses" else "Known subtotal · incomplete")
-            val amount = plan.total.known.displayCents(monthly)
-            Amount(amount, MaterialTheme.typography.displaySmall)
-            if (amount == null) Text("Total exceeds the supported range.")
-            Text(if (monthly) "Monthly average · NZD" else "Annual plan · NZD")
+    com.pj.ledger.ui.components.Hero {
+        val amount = plan.total.known.displayCents(monthly)
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (plan.total.missing == 0) "Active expenses" else "Known subtotal · incomplete")
+                Amount(amount, MaterialTheme.typography.headlineMedium)
+            }
+            PeriodMenu(monthly) { monthly = it }
+        }
+        if (amount == null) Text("Total exceeds the supported range.")
+        Text((if (monthly) "Monthly average" else "Annual plan") + " · ${plan.activeRows.size} active commitments",
+            style = MaterialTheme.typography.bodySmall)
             if (plan.total.missing > 0) Text("Missing amounts: ${plan.total.missing}")
         }
-    }
+
     if (hidden) Text("Use the eye button to show the chart and edit expenses.")
-    AddEntryButton("Add expense", enabled = !hidden && !model.busy) { model.edit(ExpenseDraft()) }
+
     if (model.draft == null) model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     if (state.records.isEmpty()) {
         EmptyHint("No recurring expenses", "Add a bill to see monthly and yearly costs by category.")
     } else {
+        if (!hidden) {
+            val due = upcomingBills(state.records.filterNot { it.id.startsWith("debt:") }, emptyList(), state.today)
+            if (due.isNotEmpty()) {
+                DetailCard("Next 30 days · scheduled bills", "${due.size} planned · next ${due.first().due}") {
+                    due.take(3).forEach { bill ->
+                        com.pj.ledger.ui.components.LedgerMetric("${bill.due} · ${bill.expense.name}", bill.expense.cents)
+                    }
+                    Text("First scheduled payments from dated bills. See Debt for repayments.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
         if (plan.byCategory.isNotEmpty() && !hidden) Breakdown(plan, monthly, missingExpenseAction(model))
-        Text("Recurring expenses", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        state.records.forEach { record ->
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text("Recurring expenses", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        TextButton({ model.edit(ExpenseDraft()) }, enabled = !hidden && !model.busy) { Text("Add expense") }
+    }
+    if (state.records.isNotEmpty()) LedgerCard {
+        state.records.forEachIndexed { index, record ->
+            if (index > 0) HorizontalDivider()
             key(record.id) { ExpenseCard(record, state.today, model) }
         }
     }
@@ -120,53 +134,57 @@ private fun AnnualRate.displayCents(monthly: Boolean): Long? = try {
 
 @Composable
 private fun Breakdown(plan: ExpensePlan, monthly: Boolean, fix: (List<Expense>) -> Unit) {
-    val total = plan.total.known.displayCents(monthly)
-    val colors = MaterialTheme.colorScheme
-    val accents = listOf(colors.primary, colors.secondary, colors.tertiary)
-    ExpensePanel {
-        Text("Spending by category", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        if (plan.total.missing > 0) Text("Bars show the share of known costs only.")
-        plan.byCategory.entries.sortedByDescending { it.value.known.displayCents(monthly) }
-            .forEachIndexed { index, (category, group) ->
-                val amount = group.known.displayCents(monthly)
-                Column(Modifier.fillMaxWidth().then(if (group.missing > 0) Modifier.clickable(
-                    onClickLabel = "Enter missing amount for $category"
-                ) { fix(plan.missingRows.filter { it.category == category }) } else Modifier)
-                    .semantics(mergeDescendants = true) {}) {
-                    Text(category)
-                    Amount(amount, MaterialTheme.typography.titleMedium)
-                    if (group.missing > 0) Text("${group.missing} missing · Enter amount ›", color = colors.primary)
-                    if (total != null && total > 0 && amount != null) {
-                        Spacer(Modifier.height(6.dp))
-                        LinearProgressIndicator(
-                            progress = { (amount.toDouble() / total).toFloat().coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(8.dp),
-                            color = accents[index % accents.size]
-                        )
-                    }
+    val accents = spendingPalette()
+    val rows = plan.byCategory.entries.sortedByDescending { it.value.known.chartShare(plan.total.known) }
+    var all by rememberSaveable { mutableStateOf(false) }
+    LedgerCard("Spending by category") {
+        if (plan.total.missing > 0) Text("Shares exclude missing amounts.")
+        if (plan.total.known.isPositive()) {
+            Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
+                rows.forEachIndexed { i, (_, group) ->
+                    val share = group.known.chartShare(plan.total.known)
+                    if (share > 0f) Spacer(Modifier.weight(share).fillMaxHeight().background(accents[i % accents.size]))
                 }
             }
+        }
+        rows.forEachIndexed { index, (category, group) ->
+            if (index >= 4 && !all && group.missing == 0) return@forEachIndexed
+            val amount = group.known.displayCents(monthly)
+            val action = if (group.missing == 0) Modifier else Modifier.heightIn(min = 48.dp).clickable(
+                onClickLabel = "Enter missing amount for $category"
+            ) { fix(plan.missingRows.filter { it.category == category }) }
+            Row(Modifier.fillMaxWidth().then(action).semantics(mergeDescendants = true) {},
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.size(9.dp).background(accents[index % accents.size], RoundedCornerShape(5.dp)))
+                Column(Modifier.weight(1f)) {
+                    Text(category, style = MaterialTheme.typography.bodyMedium)
+                    if (group.missing > 0) Text("${group.missing} missing · Enter amount ›", color = MaterialTheme.colorScheme.primary)
+                }
+                group.known.percentageOf(plan.total.known)?.let { Text("$it%", style = MaterialTheme.typography.labelLarge) }
+                Amount(amount, MaterialTheme.typography.titleSmall)
+            }
+        }
+        if (rows.size > 4) TextButton({ all = !all }) {
+            Text(if (all) "Show fewer" else "All categories (${rows.size})")
+        }
     }
 }
 
-@Composable
-private fun ExpensePanel(content: @Composable ColumnScope.() -> Unit) {
-    com.pj.ledger.ui.components.LedgerCard(content = content)
-}
 
 @Composable
 private fun ExpenseCard(record: Expense, today: LocalDate, model: ExpenseViewModel) {
     val editable = !model.busy && !LocalAmountsHidden.current
     val rate = record.rate()
-    ExpensePanel {
-        Text(record.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        Text("${record.category} · ${record.statusOn(today).name.lowercase()}")
-        Text(if (record.interval > 1) "Every ${record.interval} ${record.frequency.periodName()}"
-            else record.frequency.name.lowercase().replaceFirstChar { it.uppercase() })
+    val cadence = if (record.interval > 1) "Every ${record.interval} ${record.frequency.periodName()}"
+        else record.frequency.name.lowercase()
+    Disclosure(record.name, "${record.category} · $cadence · ${record.statusOn(today).name.lowercase()}",
+        trailing = {
+            if (record.cents == null) Text("Payment amount missing", style = MaterialTheme.typography.labelMedium)
+            else Amount(record.cents, MaterialTheme.typography.titleSmall)
+        }) {
         record.startDay?.let { Text("From ${LocalDate.ofEpochDay(it)}") }
         record.endDay?.let { Text("Through ${LocalDate.ofEpochDay(it)}") }
-        if (record.cents == null) Text("Payment amount missing")
-        else Amount(record.cents, MaterialTheme.typography.titleLarge)
         if (rate != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 for (monthly in listOf(true, false)) {

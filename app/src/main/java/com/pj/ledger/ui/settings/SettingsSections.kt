@@ -72,7 +72,7 @@ internal fun SettingsSections(
                     stateDescription = if (expanded) "Expanded" else "Collapsed"
                 }.clickable(role = Role.Button, onClickLabel = if (expanded) "Collapse" else "Expand") {
                     open = if (expanded) null else section
-                }.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Surface(shape = RoundedCornerShape(12.dp), color = accent.copy(alpha = 0.1f), contentColor = accent) {
                         Box(Modifier.padding(7.dp)) { GlyphIcon(section.glyph) }
@@ -86,7 +86,7 @@ internal fun SettingsSections(
                 }
                 if (expanded) {
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         when (section) {
                             Section.Profile -> {
                                 SetupSettings(settings, setup)
@@ -100,10 +100,11 @@ internal fun SettingsSections(
                             Section.Security -> {
                                 Text("Lock when you leave or after five minutes idle. Use biometrics or your phone’s screen lock.",
                                     style = MaterialTheme.typography.bodyMedium, color = muted)
-                                if (settings.lock) {
-                                    TextButton(disable, Modifier.fillMaxWidth()) { Text("Disable lock") }
-                                } else Button(enable, Modifier.fillMaxWidth()) { Text("Enable app lock") }
-                                OutlinedButton(admin, Modifier.fillMaxWidth()) { Text("Super Admin") }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (settings.lock) TextButton(disable) { Text("Disable lock") }
+                                    else Button(enable) { Text("Enable app lock") }
+                                    OutlinedButton(admin) { Text("Super Admin") }
+                                }
                             }
                             Section.Backup, Section.Tools -> RecoverySettings(recovery,
                                 recovery.lastBackup ?: settings.lastBackup, settings.hidden, section == Section.Tools)

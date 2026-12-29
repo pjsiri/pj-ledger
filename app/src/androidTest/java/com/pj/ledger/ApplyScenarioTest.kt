@@ -55,6 +55,9 @@ class ApplyScenarioTest {
             compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
         }
         fun click(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        expect("Net income comparison")
+        compose.onNodeWithText("No change").assertDoesNotExist()
+        click("Net income comparison")
         expect("No change")
         compose.onNodeWithText("Gross employment").assertDoesNotExist()
         click("Preview")

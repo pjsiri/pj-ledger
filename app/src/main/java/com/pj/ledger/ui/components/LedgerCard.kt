@@ -11,7 +11,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-private val LedgerCardShape = RoundedCornerShape(20.dp)
+private val LedgerCardShape = RoundedCornerShape(17.dp)
 
 @Composable
 internal fun LedgerCard(
@@ -23,9 +23,9 @@ internal fun LedgerCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f))
+    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f))
     val body: @Composable () -> Unit = {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (title != null) {
                 Text(
                     title,
@@ -66,7 +66,7 @@ internal fun LedgerMetric(label: String, cents: Long?) {
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, Modifier.padding(end = 10.dp))
+        Text(label, Modifier.padding(end = 10.dp), style = MaterialTheme.typography.bodyMedium)
         Amount(cents, MaterialTheme.typography.titleMedium)
     }
 }

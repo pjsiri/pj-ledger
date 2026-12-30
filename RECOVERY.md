@@ -4,7 +4,7 @@ In More → Settings, enable app lock after setting up an Android screen lock. I
 
 ## Automatic backups
 
-The published v1.15 APK supports manual backup and restore. The automatic features below require an updated build. Open **More → Backup & Recovery** with amounts visible.
+Automatic backups require v1.16 or later. Manual exports from v1.15 remain readable. Open **More → Backup & Recovery** with amounts visible.
 
 - **Automatic local backup** starts enabled. WorkManager checks daily and **Back up now** checks immediately. Both keep the latest three changed, verified copies in app-private storage. **Restore backup → Local storage** lists these and any pre-restore safety copy. Android Keystore protects the local key. These files are lost on uninstall, storage clearance or device loss. Keep an independent encrypted export.
 - **Google Drive** starts disconnected. It uses one encrypted copy in [Drive's hidden app data folder](https://developers.google.com/workspace/drive/api/guides/appdata). Clearing that folder in Drive can destroy the copy. The app uploads a separate encrypted candidate, downloads and verifies it, then publishes it before cleaning up old files. A failed cleanup can temporarily leave extra files until a successful retry.

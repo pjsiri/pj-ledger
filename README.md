@@ -2,17 +2,19 @@
 
 I'm buying my first home and wanted a clearer picture of where my money goes and how a mortgage would fit into my budget. I built PJ's Ledger to replace the Excel spreadsheets I used to track my finances.
 
-It's an Android app for personal financial planning in New Zealand. It works offline. All amounts are in NZD.
+PJ's Ledger is an offline-first Android app for personal financial planning in New Zealand. All amounts are in NZD.
 
 ## Features
 
-- Estimate take-home pay, track changes in compensation and record days in lieu.
-- Plan recurring expenses, savings goals and investment contributions.
-- Track assets, debts and net worth using monthly snapshots.
-- Compare mortgage scenarios and explore a 12-month savings outlook.
+- Estimate take-home pay, review payroll deductions and track days in lieu.
+- Explore your employment history, pay growth and compensation milestones.
+- See upcoming bills, plan recurring expenses and forecast savings over 12 months.
+- Track savings goals, investments, debts and monthly net worth snapshots.
+- Compare mortgage scenarios without changing your current plan.
 - Hide amounts, lock the app and control screenshots.
+- Create encrypted backups and review records before restoring them.
 
-[Explore all features →](FEATURES.md)
+[Explore all features](FEATURES.md)
 
 ## Screenshots
 
@@ -38,11 +40,15 @@ On Windows, run `.\gradlew.bat :app:assembleDebug`. The APK is in `app/build/out
 
 ## Privacy and backups
 
-Ledger stores your records on your phone. You can use it without an account. There are no ads, subscriptions, analytics or Ledger servers.
+Ledger stores your records on your phone and works without an account. There are no ads, subscriptions, analytics or Ledger servers.
 
-The published v1.15 APK supports manual backups. This source tree also includes daily checks for changes and keeps up to three encrypted local backups. Uninstalling the app or clearing its storage removes these copies. Keep a password-encrypted export somewhere safe off your phone.
+The [v1.15 release](https://github.com/pjsiri/pj-ledger/releases/tag/v1.15) supports manual encrypted exports and restores. **Builds from the main branch** also include automatic backups under **More → Settings → Backup and recovery**.
 
-Optional Google Drive backup uses internet access to store one encrypted copy in your Google account. Keep the recovery passphrase separately. I can't recover a lost passphrase or file. See [backup, restore and Drive setup](RECOVERY.md).
+- **Local storage** checks daily for changes and keeps the latest three verified, encrypted copies. You can also back up immediately.
+- **Google Drive** is optional. Once configured, it can check weekly for changes and keep one encrypted copy. Transfers use Wi-Fi by default. Drive requires internet access and [Google account setup](RECOVERY.md#configure-a-build-for-drive).
+- **Recovery** lets you review a local copy, Drive backup or exported file before confirming. Ledger saves a separate local safety copy before replacing your records.
+
+Uninstalling Ledger or clearing its storage removes local copies. Keep an encrypted export off your phone and store your passphrase separately. I can't recover a lost file or passphrase.
 
 ## Personal project
 

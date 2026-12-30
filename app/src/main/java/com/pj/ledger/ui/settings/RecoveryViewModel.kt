@@ -18,6 +18,8 @@ internal data class Review(val original: Archive, val restore: Archive?, val pro
 internal class RecoveryViewModel(private val app: LedgerApplication) : ViewModel() {
     private val backups = app.backups
     val backupState = backups.state
+    var needsReconnect by mutableStateOf(false)
+        private set
     var pickAccount by mutableStateOf(false)
     var consent by mutableStateOf<android.app.PendingIntent?>(null)
         private set
@@ -26,8 +28,10 @@ internal class RecoveryViewModel(private val app: LedgerApplication) : ViewModel
     fun connect(name: String) {
         work("Could not connect. Check Google Play services, network access and the Android OAuth registration.") {
             val pending = withContext(Dispatchers.IO) { backups.identity.consent(name) }
-            if (pending == null) withContext(Dispatchers.IO) { backups.connect(name) }
-            else {
+            if (pending == null) {
+                withContext(Dispatchers.IO) { backups.connect(name) }
+                needsReconnect = false
+            } else {
                 account = name
                 consent = pending
             }
@@ -49,11 +53,13 @@ internal class RecoveryViewModel(private val app: LedgerApplication) : ViewModel
                 backups.identity.accepted(intent)
                 backups.connect(name)
             }
+            needsReconnect = false
         }
     }
 
     fun disconnect() = work("Could not disconnect. Check your Google account permissions.") {
         val revoked = withContext(Dispatchers.IO) { backups.disconnect() }
+        needsReconnect = false
         message = if (revoked) "Disconnected. Your encrypted Drive backup stays in Google Drive."
             else "Disconnected on this phone. Revoke access in your Google account when online."
     }
@@ -96,8 +102,12 @@ internal class RecoveryViewModel(private val app: LedgerApplication) : ViewModel
                 } else if (action == Task.DRIVE) {
                     review = withContext(Dispatchers.IO) { preview(backups.driveCopy(value)) }
                 }
+                needsReconnect = false
             } catch (cancel: CancellationException) { throw cancel }
-            catch (error: Exception) { message = failureMessage(error) }
+            catch (error: Exception) {
+                if (error is NeedsConsent) needsReconnect = true
+                message = failureMessage(error)
+            }
         }
     }
 

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.*
 import com.pj.ledger.data.preferences.*
 import com.pj.ledger.ui.components.*
+import com.pj.ledger.ui.settings.*
 import com.pj.ledger.ui.theme.LocalLedgerColors
 import com.pj.ledger.ui.theme.palette
 
@@ -51,7 +52,10 @@ private enum class Page(val label: String, val icon: Glyph) {
     Investments("Investments", Glyph.Bars),
     Debt("Debt", Glyph.Card),
     Scenarios("Scenarios", Glyph.Paths),
-    Settings("Settings", Glyph.Settings)
+    Settings("Settings", Glyph.Settings),
+    Backups("Backup & Recovery", Glyph.Archive),
+    Local("Local storage", Glyph.Archive),
+    Drive("Google Drive", Glyph.Cloud)
 }
 
 private val tabs = listOf(Page.Overview, Page.Income, Page.Expenses, Page.Worth, Page.More)
@@ -61,14 +65,17 @@ private val shortLabels = mapOf(
 
 private val extras = listOf(Page.Goals, Page.Investments, Page.Debt, Page.Scenarios, Page.Settings)
 
+private val secondary = extras + listOf(Page.Backups, Page.Local, Page.Drive)
+
 @Composable
-fun LedgerApp(
+internal fun LedgerApp(
     settings: DisplaySettings,
     storageError: Boolean,
     toggleVisibility: () -> Unit,
     setTheme: (ThemeMode) -> Unit,
     setAccent: (AccentTheme) -> Unit = {},
-    security: @Composable () -> Unit = {}
+    recovery: RecoveryViewModel? = null,
+    security: @Composable (openBackups: () -> Unit) -> Unit = {}
 ) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
@@ -96,7 +103,7 @@ fun LedgerApp(
                 NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
                     tabs.forEach { tab ->
                         NavigationBarItem(
-                            selected = page == tab || (tab == Page.More && page in extras),
+                            selected = page == tab || (tab == Page.More && page in secondary),
                             onClick = { if (tab != page) openTab(tab) },
                             icon = { GlyphIcon(tab.icon) },
                             colors = NavigationBarItemDefaults.colors(
@@ -151,7 +158,22 @@ fun LedgerApp(
                                     }
                                     Page.Settings -> {
                                         Appearance(settings.theme, setTheme, settings.accent, setAccent)
-                                        security()
+                                        security { nav.navigate(Page.Backups.name) { launchSingleTop = true } }
+                                    }
+                                    Page.Backups, Page.Local, Page.Drive -> {
+                                        if (settings.hidden) Text("Show amounts to manage financial files.")
+                                        else if (recovery != null) {
+                                            val state by recovery.backupState.collectAsState()
+                                            val destination = when (screen) {
+                                                Page.Local -> BackupPage.Local
+                                                Page.Drive -> BackupPage.Drive
+                                                else -> BackupPage.Hub
+                                            }
+                                            BackupScreen(recovery, state, settings.lastBackup, destination,
+                                                openLocal = { nav.navigate(Page.Local.name) { launchSingleTop = true } },
+                                                openDrive = { nav.navigate(Page.Drive.name) { launchSingleTop = true } }
+                                            )
+                                        }
                                     }
                                     Page.Scenarios -> com.pj.ledger.ui.scenarios.ScenariosScreen()
                                 }
@@ -186,11 +208,16 @@ private fun PageHeader(
     Row(Modifier.fillMaxWidth()
         .background(androidx.compose.ui.graphics.lerp(colors.background, colors.surface, fraction))
         .heightIn(min = (58 - COLLAPSE_DP * fraction).dp)
-        .padding(start = if (page in extras) 4.dp else 16.dp, end = 8.dp),
+        .padding(start = if (page in secondary) 4.dp else 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        if (page in extras) {
+        if (page in secondary) {
             IconButton(onClick = back, modifier = Modifier.semantics {
-                contentDescription = if (page == Page.Investments) "Back" else "Back to More"
+                contentDescription = when (page) {
+                    Page.Backups -> "Back to Settings"
+                    Page.Local, Page.Drive -> "Back to backups"
+                    Page.Investments -> "Back"
+                    else -> "Back to More"
+                }
             }) { GlyphIcon(Glyph.Back) }
         }
         if (home) {
@@ -205,7 +232,7 @@ private fun PageHeader(
         }, Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.headlineMedium,
             fontSize = (size - (size - 20) * fraction).sp,
-            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            fontWeight = FontWeight.SemiBold, maxLines = if (page == Page.Backups) 2 else 1, overflow = TextOverflow.Ellipsis)
         IconButton(onClick = toggleVisibility, modifier = Modifier.semantics {
             contentDescription = if (hidden) "Show amounts" else "Hide amounts"
         }) { GlyphIcon(if (hidden) Glyph.Mask else Glyph.Eye) }

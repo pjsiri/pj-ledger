@@ -36,7 +36,8 @@ internal fun SettingsSections(
     photo: (Boolean) -> Unit,
     enable: () -> Unit,
     disable: () -> Unit,
-    admin: () -> Unit
+    admin: () -> Unit,
+    openBackups: () -> Unit = {}
 ) {
     var open by rememberSaveable { mutableStateOf<Section?>(null) }
     val colors = MaterialTheme.colorScheme
@@ -58,13 +59,8 @@ internal fun SettingsSections(
             Section.Security -> (if (settings.lock) "Lock on" else "Lock off") + " · " + capture
             Section.Backup -> {
                 val status by recovery.backupState.collectAsState()
-                when {
-                    status.localError != null || status.cloudError != null -> "Backup needs attention"
-                    settings.hidden -> "Local, Drive and external files"
-                    else -> status.copies.firstOrNull { !it.safety }?.let { "Local · " + backupDate(it.time) }
-                        ?: (recovery.lastBackup ?: settings.lastBackup)?.let { "Export · $it" }
-                        ?: "Local, Drive and external files"
-                }
+                if (settings.hidden) "Local, Drive and external files"
+                else status.summary(recovery.lastBackup ?: settings.lastBackup)
             }
             Section.Tools -> "CSV export, profile encryption and reset"
         }
@@ -72,6 +68,12 @@ internal fun SettingsSections(
             Section.Security -> colors.secondary
             Section.Tools -> colors.tertiary
             else -> colors.primary
+        }
+        if (section == Section.Backup) {
+            BackupGroup {
+                BackupRow(section.glyph, section.title, detail, action = openBackups)
+            }
+            return@forEach
         }
         OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.outlinedCardColors(containerColor = colors.surface)) {
@@ -114,8 +116,8 @@ internal fun SettingsSections(
                                     OutlinedButton(admin) { Text("Super Admin") }
                                 }
                             }
-                            Section.Backup, Section.Tools -> RecoverySettings(recovery,
-                                recovery.lastBackup ?: settings.lastBackup, settings.hidden, section == Section.Tools)
+                            Section.Tools -> DataTools(recovery, settings.hidden)
+                            Section.Backup -> Unit
                         }
                     }
                 }

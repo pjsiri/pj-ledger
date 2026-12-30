@@ -7,7 +7,8 @@ All later phases are planned. Follow AGENTS.md for financial rules, privacy, eng
 
 - Added daily WorkManager checks, three verified encrypted local copies, manual backup, optional weekly Wi-Fi Drive backup and review before restore. One additional safety copy protects pre-restore records. The app still works offline. Drive is the only authorised network integration.
 - Snapshot format 1 carries schema 12, archive v3, timestamp, theme, accent and career targets. Standalone v1–v3 files remain readable. See [recovery setup](RECOVERY.md).
-- Isolated tests cover local storage, Keystore, restore failure, migrations and simulated Drive replacement. The disposable emulator retained scheduled work across reboot. Register OAuth clients and test live Drive recovery on a second installation and Samsung background scheduling before release.
+- Settings opens a dedicated Backup & Recovery screen with separate Local storage and Google Drive details. The latest success includes manual exports. Setup and verified backups have separate indicators.
+- Isolated tests cover local storage, Keystore, restore failure, migrations and simulated Drive replacement. The disposable emulator retained scheduled work across reboot. Test live Drive recovery on a second installation and Samsung background scheduling before release.
 
 ## 0 · Project inspection
 

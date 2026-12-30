@@ -29,25 +29,16 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 @Composable
-internal fun RecoverySettings(model: RecoveryViewModel, last: String?, hidden: Boolean, tools: Boolean) {
+internal fun DataTools(model: RecoveryViewModel, hidden: Boolean) {
     if (hidden) {
         Text("Show amounts to manage financial files.")
-    } else if (tools) {
+    } else {
         OutlinedButton({ model.begin(Task.CSV) }, Modifier.fillMaxWidth()) { Text("Export section as CSV") }
         OutlinedButton({ model.begin(Task.SEAL) }, Modifier.fillMaxWidth()) { Text("Encrypt a JSON profile") }
         HorizontalDivider()
         TextButton({ model.begin(Task.WIPE) }, Modifier.fillMaxWidth()) {
             Text("Wipe financial records", color = MaterialTheme.colorScheme.error)
         }
-    } else {
-        ScheduledBackups(model)
-        HorizontalDivider()
-        Text("External files", style = MaterialTheme.typography.titleMedium)
-        Text("Last verified export · " + (last ?: "None on this phone"))
-        Button({ model.begin(Task.BACKUP) }, Modifier.fillMaxWidth()) { Text("Create encrypted backup") }
-        OutlinedButton({ model.begin(Task.OPEN) }, Modifier.fillMaxWidth()) { Text("Restore or import encrypted file") }
-        Text("Save locally. Keep a second encrypted copy off your phone and store its password separately.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

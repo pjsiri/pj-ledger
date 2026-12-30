@@ -32,7 +32,8 @@ class RecoveryPickerTest {
             }
             compose.onNodeWithText("More").performClick()
             compose.onNodeWithText("Settings").performScrollTo().performClick()
-            fun expand(title: String) = compose.onNodeWithText(title).performScrollTo().performClick()
+            fun expand(title: String) = compose.onNode(hasText(title) and hasClickAction())
+                .performScrollTo().performClick()
             compose.onNodeWithText("Wipe financial records").assertDoesNotExist()
             expand("Profile & setup")
             compose.onNodeWithText("Edit name and setup").assertExists()
@@ -44,14 +45,25 @@ class RecoveryPickerTest {
             compose.onNodeWithText("Wipe financial records").assertExists()
             expand("Backup and recovery")
             compose.onNodeWithText("Wipe financial records").assertDoesNotExist()
+            expand("Local storage")
+            compose.onNodeWithText("Automatic local backup").assertExists()
+            compose.onNodeWithContentDescription("Back to backups").performClick()
+            expand("Google Drive")
+            compose.onNodeWithText("Back up now").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Back to backups").performClick()
+            expand("Restore backup")
+            compose.onNodeWithText("Cancel").performClick()
+            expand("Export encrypted file")
+            compose.onNodeWithText("File password").assertExists()
+            compose.onNodeWithText("Cancel").performClick()
             repeat(2) { index ->
-                compose.onNodeWithText("Restore or import encrypted file").performScrollTo().performClick()
+                compose.onNodeWithText("Import backup file").performScrollTo().performClick()
                 compose.onNodeWithText("Choose local file").performClick()
                 compose.waitUntil(10000) {
                     monitor.hits == index + 1 &&
                         compose.onAllNodesWithText("Choose local file").fetchSemanticsNodes().isEmpty()
                 }
-                compose.onNodeWithText("Restore or import encrypted file").assertExists()
+                compose.onNodeWithText("Import backup file").assertExists()
             }
         } finally {
             instrumentation.removeMonitor(monitor)

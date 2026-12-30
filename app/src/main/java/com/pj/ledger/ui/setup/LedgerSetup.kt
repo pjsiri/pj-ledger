@@ -85,7 +85,7 @@ internal fun LedgerSetup(
                             Text("Save one entry at a time. Skip anything you don’t have handy and return in More → Settings.",
                                 style = MaterialTheme.typography.bodyMedium)
                             OutlinedButton(restore, Modifier.fillMaxWidth()) { Text("Restore an encrypted backup") }
-                            Text("For Google Drive, skip setup and open More → Settings → Backup and recovery.",
+                            Text("For Google Drive, skip setup and open More → Backup & Recovery.",
                                 style = MaterialTheme.typography.bodySmall)
                         } else {
                             content(step) { target ->

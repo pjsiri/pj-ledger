@@ -76,7 +76,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             manager.notify(id(cloud), Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_error)
                 .setContentTitle("Backup needs attention")
-                .setContentText("Open Settings → Backup and recovery in PJ’s Ledger.")
+                .setContentText("Open More → Backup & Recovery in PJ’s Ledger.")
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).build())
         }
     }

@@ -82,12 +82,15 @@ For example, preview a proposed mortgage with a KiwiSaver withdrawal for the dep
 
 Previewing leaves your records unchanged. **Reset** clears the selection without deleting saved scenarios. **Apply** lets you review and confirm one eligible change at a time.
 
+### Backup & Recovery
+
+Keep three encrypted local copies with daily checks for changes. Export a password-protected file or connect Google Drive for an optional weekly encrypted backup. Keep your passphrase off the phone. [Review and restore](RECOVERY.md) a full backup or select individual changes from an imported profile. Ledger saves a local safety copy first. New backups include the theme, accent and career targets. Lock and privacy preferences stay local.
+
 ### Settings
 
 - **Appearance and profile** — Follow the system theme or choose light or dark, pick an accent colour, and optionally add a local name and photo.
 - **Privacy** — Use the eye icon on the main screens to hide amounts and charts. The app also hides your profile while amounts are hidden.
 - **Security** — Enable app lock with biometrics or your phone's screen lock. The app relocks when you leave or after five minutes idle. Manage screenshots under **Security → Super Admin**. With app lock on, permission lasts only for the current unlocked session.
-- **Backup and recovery** - Keep three encrypted local copies with daily checks for changes. Export a password-protected file or connect Google Drive for an optional weekly encrypted backup. Keep your passphrase off the phone. [Review and restore](RECOVERY.md) a full backup or select individual changes from an imported profile. Ledger saves a local safety copy first. New backups include the theme, accent and career targets. Lock and privacy preferences stay local.
 - **Data tools** — Export a section as unencrypted CSV, encrypt a supported JSON profile for later review, or reset financial records after confirmation. Treat CSV files as private. Use an encrypted backup for a full restore.
 
 [Back to the README](README.md)

@@ -186,9 +186,8 @@ class MainActivity : FragmentActivity() {
                             if (settings.lock) sessionCapture = enable else model.setSecure(!enable)
                         }
                     }) { admin = false }
-                    LedgerApp(settings, error, model::toggleVisibility, model::setTheme, model::setAccent, recovery) { openBackups ->
+                    LedgerApp(settings, error, model::toggleVisibility, model::setTheme, model::setAccent, recovery) {
                         SettingsSections(settings, allowed, notice, recovery,
-                            openBackups = openBackups,
                             setup = { model.setup(true, it) },
                             photo = ::editPhoto,
                             enable = { authenticate(Request.ENABLE) },

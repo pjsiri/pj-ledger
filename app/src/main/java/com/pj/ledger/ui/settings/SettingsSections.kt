@@ -22,7 +22,6 @@ import com.pj.ledger.ui.setup.SetupSettings
 private enum class Section(val title: String, val glyph: Glyph) {
     Profile("Profile & setup", Glyph.Profile),
     Security("Security", Glyph.Shield),
-    Backup("Backup and recovery", Glyph.Archive),
     Tools("Data tools", Glyph.Settings)
 }
 
@@ -36,8 +35,7 @@ internal fun SettingsSections(
     photo: (Boolean) -> Unit,
     enable: () -> Unit,
     disable: () -> Unit,
-    admin: () -> Unit,
-    openBackups: () -> Unit = {}
+    admin: () -> Unit
 ) {
     var open by rememberSaveable { mutableStateOf<Section?>(null) }
     val colors = MaterialTheme.colorScheme
@@ -57,23 +55,12 @@ internal fun SettingsSections(
                 else -> settings.displayName.ifBlank { "Name, photo and ledger setup" }
             }
             Section.Security -> (if (settings.lock) "Lock on" else "Lock off") + " · " + capture
-            Section.Backup -> {
-                val status by recovery.backupState.collectAsState()
-                if (settings.hidden) "Local, Drive and external files"
-                else status.summary(recovery.lastBackup ?: settings.lastBackup)
-            }
             Section.Tools -> "CSV export, profile encryption and reset"
         }
         val accent = when (section) {
             Section.Security -> colors.secondary
             Section.Tools -> colors.tertiary
             else -> colors.primary
-        }
-        if (section == Section.Backup) {
-            BackupGroup {
-                BackupRow(section.glyph, section.title, detail, action = openBackups)
-            }
-            return@forEach
         }
         OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.outlinedCardColors(containerColor = colors.surface)) {
@@ -117,7 +104,6 @@ internal fun SettingsSections(
                                 }
                             }
                             Section.Tools -> DataTools(recovery, settings.hidden)
-                            Section.Backup -> Unit
                         }
                     }
                 }

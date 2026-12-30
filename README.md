@@ -42,7 +42,7 @@ On Windows, run `.\gradlew.bat :app:assembleDebug`. The APK is in `app/build/out
 
 Ledger stores your records on your phone and works without an account. There are no ads, subscriptions, analytics or Ledger servers.
 
-The [v1.15 release](https://github.com/pjsiri/pj-ledger/releases/tag/v1.15) supports manual encrypted exports and restores. **Builds from the main branch** also include automatic backups under **More → Settings → Backup and recovery**.
+The [v1.15 release](https://github.com/pjsiri/pj-ledger/releases/tag/v1.15) supports manual encrypted exports and restores. **Builds from the main branch** also include automatic backups under **More → Backup & Recovery**.
 
 - **Local storage** checks daily for changes and keeps the latest three verified, encrypted copies. You can also back up immediately.
 - **Google Drive** is optional. Once configured, it can check weekly for changes and keep one encrypted copy. Transfers use Wi-Fi by default. Drive requires internet access and [Google account setup](RECOVERY.md#configure-a-build-for-drive).

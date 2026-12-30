@@ -53,7 +53,7 @@ private enum class Page(val label: String, val icon: Glyph) {
     Debt("Debt", Glyph.Card),
     Scenarios("Scenarios", Glyph.Paths),
     Settings("Settings", Glyph.Settings),
-    Backups("Backup & Recovery", Glyph.Archive),
+    Backups("Backup & Recovery", Glyph.Cloud),
     Local("Local storage", Glyph.Archive),
     Drive("Google Drive", Glyph.Cloud)
 }
@@ -63,9 +63,9 @@ private val shortLabels = mapOf(
     Page.Overview to "Home", Page.Expenses to "Costs", Page.Worth to "Worth"
 )
 
-private val extras = listOf(Page.Goals, Page.Investments, Page.Debt, Page.Scenarios, Page.Settings)
-
-private val secondary = extras + listOf(Page.Backups, Page.Local, Page.Drive)
+private val planning = listOf(Page.Goals, Page.Investments, Page.Debt, Page.Scenarios)
+private val management = listOf(Page.Backups, Page.Settings)
+private val secondary = planning + management + listOf(Page.Local, Page.Drive)
 
 @Composable
 internal fun LedgerApp(
@@ -75,7 +75,7 @@ internal fun LedgerApp(
     setTheme: (ThemeMode) -> Unit,
     setAccent: (AccentTheme) -> Unit = {},
     recovery: RecoveryViewModel? = null,
-    security: @Composable (openBackups: () -> Unit) -> Unit = {}
+    security: @Composable () -> Unit = {}
 ) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
@@ -154,11 +154,15 @@ internal fun LedgerApp(
                                         if (!settings.hidden) com.pj.ledger.ui.settings.ProfileHeader(settings) {
                                             nav.navigate(Page.Settings.name) { launchSingleTop = true }
                                         }
-                                        Menu(extras) { nav.navigate(it.name) { launchSingleTop = true } }
+                                        fun open(item: Page) {
+                                            nav.navigate(item.name) { launchSingleTop = true }
+                                        }
+                                        Menu(planning, ::open)
+                                        Menu(management, ::open)
                                     }
                                     Page.Settings -> {
                                         Appearance(settings.theme, setTheme, settings.accent, setAccent)
-                                        security { nav.navigate(Page.Backups.name) { launchSingleTop = true } }
+                                        security()
                                     }
                                     Page.Backups, Page.Local, Page.Drive -> {
                                         if (settings.hidden) Text("Show amounts to manage financial files.")
@@ -213,7 +217,6 @@ private fun PageHeader(
         if (page in secondary) {
             IconButton(onClick = back, modifier = Modifier.semantics {
                 contentDescription = when (page) {
-                    Page.Backups -> "Back to Settings"
                     Page.Local, Page.Drive -> "Back to backups"
                     Page.Investments -> "Back"
                     else -> "Back to More"
@@ -280,6 +283,7 @@ private fun Menu(items: List<Page>, open: (Page) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 val colors = MaterialTheme.colorScheme
                 val accent = when (item) {
+                    Page.Backups -> AccentTheme.Blue.palette().primary(LocalLedgerColors.current.isDark)
                     Page.Income, Page.Goals -> colors.secondary
                     Page.Expenses, Page.Debt -> colors.tertiary
                     else -> colors.primary

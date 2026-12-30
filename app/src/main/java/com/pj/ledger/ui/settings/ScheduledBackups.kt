@@ -90,27 +90,15 @@ private fun BackupState.latest(export: String?): Pair<String, Long>? {
     ).maxByOrNull { it.second }
 }
 
-internal fun BackupState.summary(export: String?): String {
-    val latest = latest(export)
-    val attention = localError != null || cloudError != null
-    return when {
-        attention -> "Needs attention" + (latest?.let { " · " + backupDate(it.second) } ?: "")
-        latest != null -> latest.first + " · " + backupDate(latest.second)
-        account != null && !ready -> "Drive setup incomplete"
-        local || cloud -> "Waiting for first backup"
-        else -> "Automatic backups off"
-    }
-}
-
 @Composable
-internal fun BackupGroup(content: @Composable ColumnScope.() -> Unit) {
+private fun BackupGroup(content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
         Column(content = content)
     }
 }
 
 @Composable
-internal fun BackupRow(
+private fun BackupRow(
     glyph: Glyph, title: String, detail: String? = null, enabled: Boolean = true,
     warning: Boolean = false, action: () -> Unit
 ) {

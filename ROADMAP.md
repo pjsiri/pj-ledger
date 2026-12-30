@@ -3,6 +3,12 @@
 Phases 1–10 implemented. Phase 11 is in progress. Continue independently of the former website. Phase 1 app shell verified. The Compose shell, navigation, display preferences, amount masking and backup exclusions are in place. The build, three local tests and four API 37 emulator tests passed. Emulator checks confirmed that dark mode and masking survive a cold start. Verified single-line tabs at 100% and 150% font scale with full accessibility names. On the test phone (API 37), verified portrait bounds and accessibility labels, hidden amount descriptions, navigation and cold-start persistence of dark mode and privacy. Restored system theme and visible amounts. Manual TalkBack listening remains open. Financial screens were placeholders at the end of Phase 1.
 All later phases are planned. Follow AGENTS.md for financial rules, privacy, engineering and phase handoffs. Update this file as work progresses.
 
+## Automated recovery · unreleased
+
+- Added daily WorkManager checks, three verified encrypted local copies, manual backup, optional weekly Wi-Fi Drive backup and review before restore. One additional safety copy protects pre-restore records. The app still works offline. Drive is the only authorised network integration.
+- Snapshot format 1 carries schema 12, archive v3, timestamp, theme, accent and career targets. Standalone v1–v3 files remain readable. See [recovery setup](RECOVERY.md).
+- Isolated tests cover local storage, Keystore, restore failure, migrations and simulated Drive replacement. The disposable emulator retained scheduled work across reboot. Register OAuth clients and test live Drive recovery on a second installation and Samsung background scheduling before release.
+
 ## 0 · Project inspection
 
 - Verified the single Compose app, Gradle wrapper, SDK settings, Git exclusions and local baseline. Added contributor guidance and this roadmap.

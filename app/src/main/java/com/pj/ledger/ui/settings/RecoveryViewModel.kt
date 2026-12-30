@@ -12,10 +12,95 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
-internal enum class Task { BACKUP, OPEN, SEAL, CSV, WIPE }
-internal data class Review(val original: Archive, val restore: Archive?, val profile: Profile?)
+internal enum class Task { BACKUP, OPEN, SEAL, CSV, WIPE, KEY, DRIVE }
+internal data class Review(val original: Archive, val restore: Archive?, val profile: Profile?, val snapshot: Snapshot? = null)
 
 internal class RecoveryViewModel(private val app: LedgerApplication) : ViewModel() {
+    private val backups = app.backups
+    val backupState = backups.state
+    var pickAccount by mutableStateOf(false)
+    var consent by mutableStateOf<android.app.PendingIntent?>(null)
+        private set
+    private var account: String? = null
+
+    fun connect(name: String) {
+        work("Could not connect. Check Google Play services, network access and the Android OAuth registration.") {
+            val pending = withContext(Dispatchers.IO) { backups.identity.consent(name) }
+            if (pending == null) withContext(Dispatchers.IO) { backups.connect(name) }
+            else {
+                account = name
+                consent = pending
+            }
+        }
+    }
+
+    fun launchedConsent() { consent = null }
+
+    fun authorised(intent: android.content.Intent?) {
+        val name = account
+        account = null
+        consent = null
+        if (intent == null || name == null) {
+            message = "Google Drive authorisation cancelled. Reconnect to try again."
+            return
+        }
+        work("Drive access was not granted. Reconnect to try again.") {
+            withContext(Dispatchers.IO) {
+                backups.identity.accepted(intent)
+                backups.connect(name)
+            }
+        }
+    }
+
+    fun disconnect() = work("Could not disconnect. Check your Google account permissions.") {
+        val revoked = withContext(Dispatchers.IO) { backups.disconnect() }
+        message = if (revoked) "Disconnected. Your encrypted Drive backup stays in Google Drive."
+            else "Disconnected on this phone. Revoke access in your Google account when online."
+    }
+
+    fun configure(local: Boolean? = null, cloud: Boolean? = null, wifi: Boolean? = null) =
+        work("Could not update backup settings.") {
+            withContext(Dispatchers.IO) { backups.configure(local, cloud, wifi) }
+        }
+
+    fun backupNow(cloud: Boolean) = work("Backup failed.") {
+        message = try {
+            val saved = withContext(Dispatchers.IO) { backups.backup(cloud, automatic = false) }
+            if (saved) "Encrypted backup saved and verified." else "Already backed up. Nothing changed."
+        } catch (cancel: CancellationException) { throw cancel }
+        catch (error: Exception) { failureMessage(error, cloud) }
+    }
+
+    fun forget() = work("Could not remove the saved passphrase.") {
+        withContext(Dispatchers.IO) { backups.forgetPassword() }
+    }
+
+    private suspend fun preview(snapshot: Snapshot) =
+        Review(repo.read(), snapshot.records, null, snapshot)
+
+    fun restoreLocal(name: String) = work("Could not verify this copy. Try an earlier backup.") {
+        val plan = withContext(Dispatchers.IO) { preview(backups.localCopy(name)) }
+        clear()
+        review = plan
+        task = Task.OPEN
+    }
+
+    fun drivePassword(value: String) {
+        val action = task
+        work("Could not verify the backup. Check your passphrase and Drive access.") {
+            try {
+                if (action == Task.KEY) {
+                    withContext(Dispatchers.IO) { backups.rememberPassword(value) }
+                    clear()
+                    message = "Passphrase secured on this phone. Review any existing Drive copy before enabling weekly backup."
+                } else if (action == Task.DRIVE) {
+                    review = withContext(Dispatchers.IO) { preview(backups.driveCopy(value)) }
+                }
+            } catch (cancel: CancellationException) { throw cancel }
+            catch (error: Exception) { message = failureMessage(error) }
+        }
+    }
+
     private val resolver = app.contentResolver
     private val repo = app.recovery
     var task by mutableStateOf<Task?>(null)
@@ -170,16 +255,19 @@ internal class RecoveryViewModel(private val app: LedgerApplication) : ViewModel
                         try {
                             val original = repo.read()
                             if (profile) Review(original, null, Profile.read(bytes, original))
-                            else Review(original, Archive.decode(bytes), null)
+                            else Snapshot.decode(bytes).let { Review(original, it.records, null, it) }
                         } finally {
                             bytes.fill(0)
                         }
                     }
-                    Task.WIPE -> error("Wipe requires explicit confirmation")
+                    Task.KEY, Task.DRIVE, Task.WIPE -> error("Wipe requires explicit confirmation")
                     Task.CSV -> repo.read().csv(table)
                     Task.SEAL, Task.BACKUP -> {
                         val bytes = if (action == Task.SEAL) corrected?.copyOf() ?: resolver.readDocument(requireNotNull(input))
-                            else repo.read().validated().bytes()
+                            else backups.snapshot().let {
+                                it.records.validated()
+                                archiveJson.encodeToString(Snapshot.serializer(), it).encodeToByteArray()
+                            }
                         try {
                             if (action == Task.SEAL) require(archiveJson.parseToJsonElement(
                                 bytes.decodeToString(throwOnInvalidSequence = true)) is JsonObject)
@@ -222,10 +310,10 @@ internal class RecoveryViewModel(private val app: LedgerApplication) : ViewModel
 
     fun applyReview(accepted: Map<String, Set<String>>) {
         val plan = review ?: return
-        work("Import stopped. Check linked records, dates, required fields and conflicts. Reopen if the ledger changed.") {
+        work("Restore stopped. Check free space for a safety copy, linked records and dates. Reopen if the ledger changed.") {
             withContext(Dispatchers.IO) {
                 val next = plan.restore ?: requireNotNull(plan.profile).merge(plan.original, accepted)
-                repo.replace(plan.original, next)
+                backups.restore(plan.original, next, plan.snapshot?.settings)
             }
             app.scenarios.reset()
             clear()

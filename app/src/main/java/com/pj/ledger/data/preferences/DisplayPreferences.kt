@@ -1,6 +1,8 @@
 package com.pj.ledger.data.preferences
 
 import android.content.Context
+import com.pj.ledger.data.backup.PortableSettings
+import kotlinx.coroutines.flow.first
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -93,6 +95,24 @@ class DisplayPreferences(context: Context) {
             prefs[nameKey].orEmpty(), prefs[photoKey],
             AccentTheme.entries.find { it.name == prefs[accentKey] } ?: AccentTheme.Default
         )
+    }
+
+    internal suspend fun portable(): PortableSettings {
+        val prefs = store.data.first()
+        return PortableSettings(
+            ThemeMode.entries.find { it.name == prefs[themeKey] } ?: ThemeMode.System,
+            AccentTheme.entries.find { it.name == prefs[accentKey] } ?: AccentTheme.Default,
+            prefs[targets]?.split(',')?.filter(String::isNotBlank)?.map(String::toLong)
+        )
+    }
+
+    internal suspend fun applyPortable(value: PortableSettings) {
+        store.edit {
+            it[themeKey] = value.theme.name
+            it[accentKey] = value.accent.name
+            if (value.milestones == null) it.remove(targets)
+            else it[targets] = value.milestones.joinToString(",")
+        }
     }
 
     suspend fun photo(thumbnail: String?) {

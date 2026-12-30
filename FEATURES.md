@@ -2,7 +2,7 @@
 
 [Overview](#overview) · [Income](#income) · [Expenses](#expenses) · [Net Worth](#net-worth) · [More](#more)
 
-PJ's Ledger v1.15 is an offline planner for New Zealand. All amounts are in NZD. You enter your own figures and update balances as they change. The app has no bank connection and never moves money.
+PJ's Ledger works offline as a planner for New Zealand. All amounts are in NZD. You enter your own figures and update balances as they change. The app has no bank connection and never moves money.
 
 On first launch, you can enter your income, bills, debts, assets and goals, or restore an encrypted backup. Skip any step and return through **More → Settings → Profile & setup**. Leave an unknown amount blank. Enter zero when you know the amount is zero.
 
@@ -87,7 +87,7 @@ Previewing leaves your records unchanged. **Reset** clears the selection without
 - **Appearance and profile** — Follow the system theme or choose light or dark, pick an accent colour, and optionally add a local name and photo.
 - **Privacy** — Use the eye icon on the main screens to hide amounts and charts. The app also hides your profile while amounts are hidden.
 - **Security** — Enable app lock with biometrics or your phone's screen lock. The app relocks when you leave or after five minutes idle. Manage screenshots under **Security → Super Admin**. With app lock on, permission lasts only for the current unlocked session.
-- **Backup and recovery** — Create a password-encrypted backup manually and keep a copy off your phone. Review an encrypted file before restoring it. A full restore replaces financial records. When importing a supported profile, you can select individual changes instead. Device lock and display preferences stay local. Keep the password separately because it can't be recovered.
+- **Backup and recovery** - Keep three encrypted local copies with daily checks for changes. Export a password-protected file or connect Google Drive for an optional weekly encrypted backup. Keep your passphrase off the phone. [Review and restore](RECOVERY.md) a full backup or select individual changes from an imported profile. Ledger saves a local safety copy first. New backups include the theme, accent and career targets. Lock and privacy preferences stay local.
 - **Data tools** — Export a section as unencrypted CSV, encrypt a supported JSON profile for later review, or reset financial records after confirmation. Treat CSV files as private. Use an encrypted backup for a full restore.
 
 [Back to the README](README.md)

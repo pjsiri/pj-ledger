@@ -79,12 +79,14 @@ internal fun LedgerSetup(
                         Text(if (welcome) "Welcome to PJ’s Ledger" else step.title,
                             Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                         if (welcome) {
-                            Text("Plan your finances in NZD. Everything stays on this device. No account required.")
+                            Text("Plan your finances in NZD. Your ledger stays local unless you export it or enable Drive backup. No account required.")
                             OutlinedTextField(name, { name = it.take(50) }, singleLine = true,
                                 label = { Text("Display name (optional)") }, modifier = Modifier.fillMaxWidth())
                             Text("Save one entry at a time. Skip anything you don’t have handy and return in More → Settings.",
                                 style = MaterialTheme.typography.bodyMedium)
                             OutlinedButton(restore, Modifier.fillMaxWidth()) { Text("Restore an encrypted backup") }
+                            Text("For Google Drive, skip setup and open More → Settings → Backup and recovery.",
+                                style = MaterialTheme.typography.bodySmall)
                         } else {
                             content(step) { target ->
                                 if (review) editingReview = true

@@ -27,7 +27,7 @@ internal class RecoveryRepository(private val db: LedgerDatabase) {
     suspend fun read() = db.withTransaction { snapshot() }
 
     /** Require the exact reviewed baseline. Child rows go first on delete, parents first on insert. */
-    suspend fun replace(reviewed: Archive, proposed: Archive) {
+    suspend fun replace(reviewed: Archive, proposed: Archive, beforeCommit: suspend () -> Unit = {}) {
         proposed.validated()
         db.withTransaction {
             require(snapshot() == reviewed) { "Records changed during review." }
@@ -64,6 +64,7 @@ internal class RecoveryRepository(private val db: LedgerDatabase) {
             check(primaryKeys.keys.all { table ->
                 actual.getValue(table).jsonArray.toSet() == expected.getValue(table).jsonArray.toSet()
             })
+            beforeCommit()
         }
     }
 }

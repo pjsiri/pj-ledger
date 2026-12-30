@@ -2,7 +2,7 @@
 
 I'm buying my first home and wanted a clearer picture of where my money goes and how a mortgage would fit into my budget. I built PJ's Ledger to replace the Excel spreadsheets I used to track my finances.
 
-It's a completely offline Android app for personal financial planning in New Zealand. All amounts are in NZD.
+It's an Android app for personal financial planning in New Zealand. It works offline. All amounts are in NZD.
 
 ## Features
 
@@ -24,7 +24,7 @@ These examples use fictional data. Select a screenshot to see it at full size.
 
 ## Build and install
 
-Built with Kotlin, Jetpack Compose, Material 3, Room, DataStore and coroutines.
+Built with Kotlin, Jetpack Compose, Material 3, Room, DataStore, WorkManager and coroutines.
 
 Use Android Studio with Android SDK Platform 37.1 and JDK 25 for the Gradle daemon. The project includes the Gradle wrapper. The first build needs internet access to download dependencies.
 
@@ -38,9 +38,11 @@ On Windows, run `.\gradlew.bat :app:assembleDebug`. The APK is in `app/build/out
 
 ## Privacy and backups
 
-Your financial records stay on your device. There are no accounts, subscriptions, ads, analytics, external APIs or backend. The app has no internet permission.
+Ledger stores your records on your phone. You can use it without an account. There are no ads, subscriptions, analytics or Ledger servers.
 
-Backups are manual. Export a password-encrypted backup and keep a copy somewhere safe off your phone. You can restore it on another device. You're responsible for keeping backups current and remembering the password. I can't recover either for you.
+The published v1.15 APK supports manual backups. This source tree also includes daily checks for changes and keeps up to three encrypted local backups. Uninstalling the app or clearing its storage removes these copies. Keep a password-encrypted export somewhere safe off your phone.
+
+Optional Google Drive backup uses internet access to store one encrypted copy in your Google account. Keep the recovery passphrase separately. I can't recover a lost passphrase or file. See [backup, restore and Drive setup](RECOVERY.md).
 
 ## Personal project
 

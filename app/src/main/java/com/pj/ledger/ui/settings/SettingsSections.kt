@@ -56,8 +56,16 @@ internal fun SettingsSections(
                 else -> settings.displayName.ifBlank { "Name, photo and ledger setup" }
             }
             Section.Security -> (if (settings.lock) "Lock on" else "Lock off") + " · " + capture
-            Section.Backup -> (recovery.lastBackup ?: settings.lastBackup)?.let { "Last verified · " + it }
-                ?: "No verified backup on this phone"
+            Section.Backup -> {
+                val status by recovery.backupState.collectAsState()
+                when {
+                    status.localError != null || status.cloudError != null -> "Backup needs attention"
+                    settings.hidden -> "Local, Drive and external files"
+                    else -> status.copies.firstOrNull { !it.safety }?.let { "Local · " + backupDate(it.time) }
+                        ?: (recovery.lastBackup ?: settings.lastBackup)?.let { "Export · $it" }
+                        ?: "Local, Drive and external files"
+                }
+            }
             Section.Tools -> "CSV export, profile encryption and reset"
         }
         val accent = when (section) {

@@ -40,7 +40,10 @@ internal fun RecoverySettings(model: RecoveryViewModel, last: String?, hidden: B
             Text("Wipe financial records", color = MaterialTheme.colorScheme.error)
         }
     } else {
-        Text("Last verified backup · " + (last ?: "None on this phone"))
+        ScheduledBackups(model)
+        HorizontalDivider()
+        Text("External files", style = MaterialTheme.typography.titleMedium)
+        Text("Last verified export · " + (last ?: "None on this phone"))
         Button({ model.begin(Task.BACKUP) }, Modifier.fillMaxWidth()) { Text("Create encrypted backup") }
         OutlinedButton({ model.begin(Task.OPEN) }, Modifier.fillMaxWidth()) { Text("Restore or import encrypted file") }
         Text("Save locally. Keep a second encrypted copy off your phone and store its password separately.",
@@ -119,6 +122,7 @@ internal fun RecoveryHost(model: RecoveryViewModel, visible: Boolean) {
             model.pickerFailed()
         }
     }
+    DriveConsentHost(model, visible)
     if (!visible) return
     val task = model.task
     if (task == null) {
@@ -146,6 +150,8 @@ internal fun RecoveryHost(model: RecoveryViewModel, visible: Boolean) {
                     Task.SEAL -> "Protect a private profile"
                     Task.OPEN -> "Review encrypted file"
                     Task.CSV -> "Plaintext export"
+                    Task.KEY -> "Drive recovery passphrase"
+                    Task.DRIVE -> "Restore from Drive"
                     Task.WIPE -> "Wipe financial records"
                 }, style = MaterialTheme.typography.titleLarge)
                 if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -154,6 +160,7 @@ internal fun RecoveryHost(model: RecoveryViewModel, visible: Boolean) {
                     val review = model.review
                     when {
                         review != null -> ReviewRecords(review, model)
+                        task == Task.KEY || task == Task.DRIVE -> DrivePassword(task == Task.KEY, model)
                         task == Task.CSV -> CsvOptions(model)
                         task == Task.WIPE -> WipeForm(model)
                         task != Task.BACKUP && model.source == null -> Column {
@@ -178,7 +185,7 @@ private fun WipeForm(model: RecoveryViewModel) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Text("This removes all income, payroll, leave, expenses, debts, assets, snapshots, goals, allocations and scenarios on this phone.")
-            Text("Your lock, appearance, privacy settings and exported files stay unchanged.")
+            Text("Your settings, local backups, Drive copy and exported files stay unchanged.")
         }
         item {
             OutlinedButton({ model.begin(Task.BACKUP) }, enabled = !model.busy) { Text("Back up first") }
@@ -210,7 +217,7 @@ internal fun PasswordForm(opening: Boolean, busy: Boolean, submit: (String) -> U
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text(if (opening) "Enter the password used for this file."
-                else "Use a unique passphrase of 12–256 characters. A lost password cannot be recovered. Device lock and display settings stay on this phone.")
+                else "Use a unique passphrase of 12–256 characters. A lost password cannot be recovered. Lock and privacy settings stay on this phone.")
         }
         item { Password("File password", password) }
         if (!opening) item { Password("Repeat password", repeat) }
@@ -229,7 +236,7 @@ internal fun PasswordForm(opening: Boolean, busy: Boolean, submit: (String) -> U
 }
 
 @Composable
-private fun Password(label: String, state: TextFieldState) {
+internal fun Password(label: String, state: TextFieldState) {
     OutlinedSecureTextField(state, Modifier.fillMaxWidth(), label = { Text(label) },
         textObfuscationMode = TextObfuscationMode.Hidden,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
@@ -280,7 +287,14 @@ private fun ReviewRecords(review: Review, model: RecoveryViewModel) {
     val replacement = remember(review) { review.restore?.document() }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (replacement != null) {
-            item { Text("Full restore replaces all financial records, including snapshots. Counts show current → backup. Make a separate backup first.") }
+            item {
+                review.snapshot?.let {
+                    Text(if (it.format == 0) "Legacy archive · creation date unavailable"
+                        else "${backupDate(it.created)} · format ${it.format} · database ${it.schema}")
+                    if (it.settings != null) Text("Includes theme, accent and career targets. Security settings stay on this phone.")
+                }
+                Text("Full restore replaces financial records and snapshots. Counts show current → backup.")
+            }
             items(primaryKeys.keys.toList()) { table ->
                 Text("$table · ${old.getValue(table).jsonArray.size} → ${replacement.getValue(table).jsonArray.size}")
             }
@@ -391,7 +405,7 @@ private fun ReviewRecords(review: Review, model: RecoveryViewModel) {
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         title = { Text(if (replacement != null) "Replace all financial records?" else "Update ${accepted.size} records?") },
         text = { Text((if (profile != null) "${left.size} unselected records will be skipped. " else "") +
-            "This changes the ledger on this phone. You cannot undo it without a separate backup.") },
+            "A verified local safety copy will be saved before changing this ledger. It replaces the previous safety copy.") },
         confirmButton = { TextButton({ confirm = false; model.applyReview(accepted.toMap()) }) { Text("Confirm") } },
         dismissButton = { TextButton({ confirm = false }) { Text("Go back") } })
 }

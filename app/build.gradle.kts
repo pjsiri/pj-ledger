@@ -55,6 +55,8 @@ dependencies {
         add("ksp", libs.tooling.guava)
     }
 
+    implementation(libs.work)
+    implementation(libs.google.auth)
     implementation(libs.serialization.json)
     implementation(libs.biometric)
     // Keep Fragment explicit for the Activity Result and biometric flows.
